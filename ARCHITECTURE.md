@@ -80,6 +80,18 @@ The package assumes the consuming app provides:
 - any `Type`s passed via the `schemas` prop or `graph($schemas)` — host apps
   reuse `organization()` inside their own `blogPosting`/`jobPosting` nodes
 
+## Indexing kill switch
+
+`indexing.enabled` (`INDEXING_ENABLED`, default `true`) short-circuits every
+indexing surface when `false`: `robotsDirectives()` returns
+`noindex_directives` unconditionally (meta tag and `X-Robots-Tag` — neither
+the `noindex` prop nor environments can re-enable), `RobotsTxtGenerator`
+collapses to `User-agent: *\nDisallow: /`, and a `GET /sitemap.xml` route
+serving an empty urlset is registered (shadowing the app's sitemap route;
+a static `public/sitemap.xml` still wins). The publishable
+`ServeGeneratedRobotsTxt` middleware intercepts `sitemap.xml` identically,
+independent of route order.
+
 ## robots.txt generation
 
 `RobotsTxtGenerator::generate(?string $baseUrl)` builds the body:

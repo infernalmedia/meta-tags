@@ -31,6 +31,14 @@ class EmitRobotsTagHeadersTest extends TestCase
         $this->get('/_test-page')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
 
+    public function test_indexing_kill_switch_forces_noindex_header(): void
+    {
+        config()->set('meta-tags.indexing.enabled', false);
+        config()->set('meta-tags.robots.noindex_environments', []);
+
+        $this->get('/_test-page')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
     public function test_no_header_when_disabled_or_null(): void
     {
         config()->set('meta-tags.robots.header', false);

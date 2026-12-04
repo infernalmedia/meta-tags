@@ -100,7 +100,7 @@ class UpgradeConfigCommandTest extends TestCase
 
         $migrated = $this->migratedConfig();
 
-        $this->assertSame('noindex, nofollow', $migrated['robots']['directives']);
+        $this->assertFalse($migrated['indexing']['enabled']);
         $this->assertSame([], $migrated['robots']['noindex_environments']);
         $this->assertSame('g-token', $migrated['verification']['google']);
         $this->assertSame('fb-token', $migrated['verification']['facebook']);

@@ -125,6 +125,21 @@ feature to a stack your layout defines (`null` → rendered inline):
 ],
 ```
 
+### Indexing kill switch
+
+`indexing.enabled` (`INDEXING_ENABLED` env, default `true`) is the one-flag
+way to shut indexing down — staging, tenant subsites, maintenance. When
+`false`:
+
+- `<meta name="robots">` and `X-Robots-Tag` emit `robots.noindex_directives`
+  everywhere (props/environments can't turn it back on),
+- the generated `robots.txt` collapses to `User-agent: *` / `Disallow: /`,
+- `GET /sitemap.xml` serves an empty urlset — the route is only registered
+  in this state, so it shadows the app's real sitemap (a static
+  `public/sitemap.xml` still wins, as for `robots.txt`),
+- `ServeGeneratedRobotsTxt` intercepts `sitemap.xml` the same way, with no
+  dependence on route order.
+
 ### Middleware
 
 `Infernalmedia\MetaTags\Http\Middleware\EmitRobotsTagHeaders` adds

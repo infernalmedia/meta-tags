@@ -73,6 +73,14 @@ class ComponentRenderTest extends TestCase
         $this->assertStringContainsString('content="noindex, nofollow"', $this->render('<x-infernal-meta-tags :noindex="true" />'));
     }
 
+    public function test_indexing_kill_switch_renders_noindex(): void
+    {
+        config()->set('meta-tags.indexing.enabled', false);
+        config()->set('meta-tags.robots.noindex_environments', []);
+
+        $this->assertStringContainsString('content="noindex, nofollow"', $this->render());
+    }
+
     public function test_renders_verification_tags(): void
     {
         config()->set('meta-tags.verification', ['google' => 'g-token', 'facebook' => 'fb-token']);

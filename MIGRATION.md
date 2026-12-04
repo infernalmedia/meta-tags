@@ -22,7 +22,7 @@ touch your blade views — see prop renames below.
 
 | v1 key | v2 key | Notes |
 | --- | --- | --- |
-| `show_website_to_robots` | `robots.directives` | `false` → `'noindex, nofollow'` |
+| `show_website_to_robots` | `indexing.enabled` | `false` → noindex meta+header, `Disallow: /` robots.txt, empty `/sitemap.xml`. The `SHOW_WEBSITE_TO_ROBOTS` env var still works as fallback when `INDEXING_ENABLED` is unset (v1's implicit `false` default becomes `true` — env vars set explicitly are preserved) |
 | `enable_facebook_tracking` | *(gates)* | `false` → `verification.facebook` and pixel stay `null` |
 | `enable_google_tag_tracking` | *(gates)* | `false` → `tracking.gtm` stays `null` |
 | `googleSiteVerification` | `verification.google` | `env('GOOGLE_SITE_VERIFICATION', <old>)` |

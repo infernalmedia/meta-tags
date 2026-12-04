@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 use Infernalmedia\MetaTags\Console\Commands\UpgradeConfigCommand;
 use Infernalmedia\MetaTags\Http\Controllers\LlmsTxtController;
 use Infernalmedia\MetaTags\Http\Controllers\RobotsTxtController;
+use Infernalmedia\MetaTags\Http\Controllers\SitemapController;
 use Infernalmedia\MetaTags\Support\RobotsTxtGenerator;
 use Infernalmedia\MetaTags\Views\Components\MetaTags as MetaTagsComponent;
 use Spatie\LaravelPackageTools\Package;
@@ -43,6 +44,11 @@ class MetaTagsServiceProvider extends PackageServiceProvider
         if (config('meta-tags.robots_txt.enabled')) {
             Route::get('robots.txt', RobotsTxtController::class)
                 ->name('meta-tags.robots-txt');
+        }
+
+        if (! config('meta-tags.indexing.enabled', true)) {
+            Route::get('sitemap.xml', SitemapController::class)
+                ->name('meta-tags.sitemap');
         }
 
         if (config('meta-tags.ai.llms_txt')) {

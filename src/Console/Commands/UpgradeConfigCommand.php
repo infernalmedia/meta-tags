@@ -72,7 +72,7 @@ class UpgradeConfigCommand extends Command
         $this->components->bulletList([
             'Republish the views if you customized them: vendor:publish --tag=meta-tags-views',
             'Props were renamed in blades: page-title→title, meta-image→image, custom-breadcrumb→breadcrumb',
-            'show_website_to_robots was mapped to robots.directives; env-based noindex is off by default',
+            'show_website_to_robots was mapped to indexing.enabled; env-based noindex is off by default',
             'See MIGRATION.md for the full key map and new features',
         ]);
 
@@ -97,9 +97,7 @@ class UpgradeConfigCommand extends Command
     {
         $new = include __DIR__.'/../../../config/meta-tags.php';
 
-        $new['robots']['directives'] = ($old['show_website_to_robots'] ?? false)
-            ? 'index, follow'
-            : 'noindex, nofollow';
+        $new['indexing']['enabled'] = (bool) ($old['show_website_to_robots'] ?? true);
         // v1 had no environment-based noindex — keep that exact behavior.
         $new['robots']['noindex_environments'] = [];
 

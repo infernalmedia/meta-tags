@@ -227,11 +227,16 @@ class MetaTags
     }
 
     /**
-     * null → no robots meta at all. The noindex prop can only force noindex;
-     * configured environments win regardless.
+     * null → no robots meta at all. indexing.enabled=false is the kill
+     * switch; else the noindex prop can only force noindex and configured
+     * environments win regardless.
      */
     public function robotsDirectives(?bool $noindex = null): ?string
     {
+        if (! $this->cfg('indexing.enabled', true)) {
+            return $this->cfg('robots.noindex_directives');
+        }
+
         $noindex = $noindex === true
             || in_array(app()->environment(), (array) $this->cfg('robots.noindex_environments', []), true);
 

@@ -36,6 +36,16 @@ return [
         'type' => null,
     ],
 
+    /*
+     * Kill switch: false → <meta name="robots"> and X-Robots-Tag emit
+     * noindex_directives everywhere, the generated robots.txt collapses to
+     * "Disallow: /", and GET /sitemap.xml serves an empty urlset. The
+     * noindex prop and environments cannot override it back on.
+     */
+    'indexing' => [
+        'enabled' => (bool) env('INDEXING_ENABLED', env('SHOW_WEBSITE_TO_ROBOTS', true)),
+    ],
+
     'robots' => [
         // Base content of <meta name="robots"> (null → tag omitted).
         'directives' => 'index, follow',

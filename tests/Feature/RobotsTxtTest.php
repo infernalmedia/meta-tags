@@ -122,4 +122,11 @@ class RobotsTxtTest extends TestCase
 
         $this->assertStringContainsString('Crawl-delay: 10', app(RobotsTxtGenerator::class)->generate('https://example.com'));
     }
+
+    public function test_indexing_kill_switch_collapses_robots_txt(): void
+    {
+        config()->set('meta-tags.indexing.enabled', false);
+
+        $this->assertSame("User-agent: *\nDisallow: /\n", app(RobotsTxtGenerator::class)->generate('https://example.com'));
+    }
 }

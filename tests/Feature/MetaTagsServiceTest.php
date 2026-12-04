@@ -305,6 +305,15 @@ class MetaTagsServiceTest extends TestCase
         $this->assertNotNull($props['contactPoint']);
     }
 
+    public function test_indexing_kill_switch_forces_noindex_and_cannot_be_overridden(): void
+    {
+        config()->set('meta-tags.indexing.enabled', false);
+        config()->set('meta-tags.robots.noindex_environments', []);
+
+        $this->assertSame('noindex, nofollow', $this->metaTags->robotsDirectives());
+        $this->assertSame('noindex, nofollow', $this->metaTags->robotsDirectives(false));
+    }
+
     public function test_organization_disabled_returns_null(): void
     {
         config()->set('meta-tags.organization.enabled', false);
