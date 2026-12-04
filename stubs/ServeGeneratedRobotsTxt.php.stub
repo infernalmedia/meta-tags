@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Infernalmedia\MetaTags\Support\RobotsTxtGenerator;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Serves the generated robots.txt (driven by config('meta-tags.robots_txt')
+ * and config('meta-tags.ai.*')). Add it to the global middleware stack —
+ * and delete any static public/robots.txt, which would be served first.
+ */
+class ServeGeneratedRobotsTxt
+{
+    public function __construct(private readonly RobotsTxtGenerator $robots) {}
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        if ($request->is('robots.txt') && config('meta-tags.robots_txt.enabled')) {
+            return response(
+                $this->robots->generate($request->getSchemeAndHttpHost()),
+                200,
+                ['Content-Type' => 'text/plain; charset=UTF-8']
+            );
+        }
+
+        return $next($request);
+    }
+}

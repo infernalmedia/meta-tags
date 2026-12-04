@@ -1,0 +1,602 @@
+<?php
+
+namespace Infernalmedia\MetaTags;
+
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+use Spatie\SchemaOrg\BaseType;
+use Spatie\SchemaOrg\BreadcrumbList;
+use Spatie\SchemaOrg\ContactPoint;
+use Spatie\SchemaOrg\Graph;
+use Spatie\SchemaOrg\ImageObject;
+use Spatie\SchemaOrg\ListItem;
+use Spatie\SchemaOrg\OpeningHoursSpecification;
+use Spatie\SchemaOrg\Organization;
+use Spatie\SchemaOrg\PostalAddress;
+use Spatie\SchemaOrg\Schema;
+use Spatie\SchemaOrg\Type;
+use Spatie\SchemaOrg\WebSite;
+
+class MetaTags
+{
+    /**
+     * Resolved title: explicit value > config default > app name.
+     * The {app} | {title} format only applies to a real title.
+     */
+    public function title(?string $title = null): string
+    {
+        $title ??= $this->cfg('title.default');
+
+        if ($title === null) {
+            return (string) config('app.name');
+        }
+
+        return strtr(
+            (string) $this->cfg('title.format', '{app} | {title}'),
+            ['{app}' => (string) config('app.name'), '{title}' => $title]
+        );
+    }
+
+    public function description(?string $description = null): ?string
+    {
+        return $description ?? $this->cfg('description');
+    }
+
+    /**
+     * Prop false → off; prop string → that URL; null → config
+     * (true → current URL, string → that URL, null/false → off).
+     */
+    public function canonical(string|bool|null $canonical = null): ?string
+    {
+        $canonical ??= $this->cfg('canonical');
+
+        if ($canonical === true) {
+            return URL::current();
+        }
+
+        return is_string($canonical) && $canonical !== '' ? $canonical : null;
+    }
+
+    /**
+     * Normalized image: prop (string|array) merged over config defaults.
+     * Null when no src resolves — nothing should be emitted.
+     *
+     * @param  array<string, mixed>|string|null  $image
+     * @return array<string, mixed>|null
+     */
+    public function image(string|array|null $image = null): ?array
+    {
+        if (is_string($image)) {
+            $image = ['src' => $image];
+        }
+
+        $image = array_merge([
+            'src' => $this->cfg('image.src'),
+            'width' => $this->cfg('image.width'),
+            'height' => $this->cfg('image.height'),
+            'alt' => $this->cfg('image.alt'),
+            'type' => $this->cfg('image.type'),
+        ], array_filter($image ?? [], fn ($value) => $value !== null));
+
+        $src = $image['src'] ?? null;
+
+        if (! is_string($src) || $src === '') {
+            return null;
+        }
+
+        $image['src'] = $src;
+
+        return array_filter($image, fn ($value) => $value !== null);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function ogData(
+        ?string $type = null,
+        ?string $title = null,
+        ?string $description = null,
+        CarbonInterface|string|null $updatedAt = null
+    ): array {
+        return array_filter([
+            'type' => $type ?? $this->cfg('og.type'),
+            'title' => $this->title($title),
+            'description' => $this->description($description),
+            'url' => URL::current(),
+            'locale' => $this->ogLocale(),
+            'site_name' => $this->cfg('og.site_name') ?? config('app.name'),
+            'updated_time' => $this->isoDate($updatedAt ?? $this->cfg('og.updated_time')),
+        ], fn ($value) => $value !== null);
+    }
+
+    public function ogLocale(): ?string
+    {
+        $locale = $this->cfg('og.locale') ?? app()->getLocale();
+
+        return is_string($locale) && $locale !== ''
+            ? str_replace('-', '_', $locale)
+            : null;
+    }
+
+    /**
+     * og:locale:alternate values: config list + hreflang locales minus the
+     * current one and x-default.
+     *
+     * @param  array<string, string>|null  $hreflang
+     * @return array<int, string>
+     */
+    public function ogLocaleAlternates(?array $hreflang = null): array
+    {
+        $alternates = (array) $this->cfg('og.locale_alternates', []);
+
+        if ($hreflang) {
+            $current = $this->ogLocale();
+            $fromHreflang = collect(array_keys($hreflang))
+                ->reject(fn ($locale) => $locale === 'x-default')
+                ->map(fn ($locale) => str_replace('-', '_', (string) $locale))
+                ->reject(fn ($locale) => $locale === $current);
+
+            $alternates = array_merge($alternates, $fromHreflang->all());
+        }
+
+        return array_values(array_unique($alternates));
+    }
+
+    /**
+     * @param  array<string, mixed>|string|null  $image
+     * @return array<string, string>
+     */
+    public function ogImage(string|array|null $image = null): array
+    {
+        $image = $this->image($image);
+        $src = $image['src'] ?? null;
+
+        if (! is_string($src) || $src === '') {
+            return [];
+        }
+
+        $tags = array_filter([
+            'image' => $src,
+            'image:width' => isset($image['width']) && is_scalar($image['width']) ? (string) $image['width'] : null,
+            'image:height' => isset($image['height']) && is_scalar($image['height']) ? (string) $image['height'] : null,
+            'image:alt' => isset($image['alt']) && is_scalar($image['alt']) ? (string) $image['alt'] : null,
+            'image:type' => isset($image['type']) && is_scalar($image['type']) ? (string) $image['type'] : null,
+        ], fn ($value) => $value !== null);
+
+        if (Str::startsWith($src, 'https://')) {
+            $tags['image:secure_url'] = $src;
+        }
+
+        return $tags;
+    }
+
+    /**
+     * @param  array<string, mixed>|string|null  $image
+     * @return array<string, string>
+     */
+    public function twitterData(
+        ?string $title = null,
+        ?string $description = null,
+        string|array|null $image = null
+    ): array {
+        $image = $this->image($image);
+
+        $tags = array_filter([
+            'card' => $this->cfg('twitter.card'),
+            'title' => $this->title($title),
+            'site' => $this->cfg('twitter.site'),
+            'creator' => $this->cfg('twitter.creator'),
+            'description' => $this->description($description),
+            'image' => $image['src'] ?? null,
+            'image:alt' => $image['alt'] ?? null,
+        ], fn ($value) => is_scalar($value));
+
+        return array_map('strval', $tags);
+    }
+
+    /**
+     * article:* properties: prop entries merge over config defaults.
+     *
+     * @param  array<string, mixed>|null  $article
+     * @return array<string, mixed>
+     */
+    public function articleData(?array $article = null): array
+    {
+        $article = array_merge((array) $this->cfg('article', []), $article ?? []);
+
+        return array_filter($article, fn ($value) => $value !== null);
+    }
+
+    /**
+     * hreflang links: prop only; x-default is emitted last.
+     *
+     * @param  array<string, string>|null  $links
+     * @return array<string, string>
+     */
+    public function hrefLangLinks(?array $links = null): array
+    {
+        if (! $links) {
+            return [];
+        }
+
+        return collect($links)
+            ->sortBy(fn ($url, $locale) => $locale === 'x-default' ? 1 : 0)
+            ->all();
+    }
+
+    /**
+     * null → no robots meta at all. The noindex prop can only force noindex;
+     * configured environments win regardless.
+     */
+    public function robotsDirectives(?bool $noindex = null): ?string
+    {
+        $noindex = $noindex === true
+            || in_array(app()->environment(), (array) $this->cfg('robots.noindex_environments', []), true);
+
+        return $noindex ? $this->cfg('robots.noindex_directives') : $this->cfg('robots.directives');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function verifications(): array
+    {
+        return array_filter([
+            'google-site-verification' => $this->cfg('verification.google'),
+            'facebook-domain-verification' => $this->cfg('verification.facebook'),
+        ]);
+    }
+
+    /**
+     * @return array{id: string, env: string}|null
+     */
+    public function gtm(): ?array
+    {
+        $id = $this->cfg('tracking.gtm');
+
+        if (! $id) {
+            return null;
+        }
+
+        return ['id' => $id, 'env' => $this->gtmEnvParameters()];
+    }
+
+    public function gtmEnvParameters(): string
+    {
+        $auth = $this->cfg('tracking.gtm_auth');
+        $env = $this->cfg('tracking.gtm_env');
+
+        if (! $auth || ! $env) {
+            return '';
+        }
+
+        return "&gtm_auth={$auth}&gtm_preview={$env}&gtm_cookies_win=x";
+    }
+
+    public function facebookPixelId(): ?string
+    {
+        return $this->cfg('tracking.facebook_pixel');
+    }
+
+    public function msClarityId(): ?string
+    {
+        return $this->cfg('tracking.ms_clarity');
+    }
+
+    /**
+     * AI-related <head> metas (Bing page-level controls, TDMRep).
+     *
+     * @return array<int, array{name: string, content: string}>
+     */
+    public function aiMetas(): array
+    {
+        $metas = [];
+
+        if ($value = $this->cfg('ai.meta.bing_ai_training')) {
+            $metas[] = ['name' => 'Bingbot', 'content' => "ai-training:{$value}"];
+        }
+
+        if ($value = $this->cfg('ai.meta.bing_ai_grounding')) {
+            $metas[] = ['name' => 'Bingbot', 'content' => "ai-grounding:{$value}"];
+        }
+
+        if ($value = $this->cfg('ai.meta.tdm_reservation')) {
+            $metas[] = ['name' => 'tdm-reservation', 'content' => $value];
+        }
+
+        if ($value = $this->cfg('ai.meta.tdm_policy')) {
+            $metas[] = ['name' => 'tdm-policy', 'content' => $value];
+        }
+
+        return $metas;
+    }
+
+    /**
+     * Public URL of the served llms.txt (enables <link rel="describedby">).
+     */
+    public function llmsTxtUrl(): ?string
+    {
+        return $this->cfg('ai.llms_txt') ? url('llms.txt') : null;
+    }
+
+    public function fediverseCreator(): ?string
+    {
+        return $this->cfg('social.fediverse_creator');
+    }
+
+    /**
+     * @return array<int, array<string, string>>
+     */
+    public function extraMetas(): array
+    {
+        return (array) $this->cfg('extra_metas', []);
+    }
+
+    /**
+     * @return array<int, array<string, string>>
+     */
+    public function extraLinks(): array
+    {
+        return (array) $this->cfg('extra_links', []);
+    }
+
+    /**
+     * JSON-LD graph: Organization + WebSite + BreadcrumbList + host-provided
+     * types (blogPosting, jobPosting, …) via $schemas.
+     *
+     * @param  Type|array<int, Type>|null  $schemas
+     * @param  BreadcrumbList|array<int, array{name: string, url: string}>|null  $breadcrumb
+     */
+    public function graph(Type|array|null $schemas = null, BreadcrumbList|array|null $breadcrumb = null): Graph
+    {
+        $graph = new Graph;
+
+        foreach ([$this->organization(), $this->webSite(), $this->breadcrumbList($breadcrumb)] as $node) {
+            if ($node !== null) {
+                $graph->add($node);
+            }
+        }
+
+        foreach (is_array($schemas) ? $schemas : [$schemas] as $schema) {
+            if ($schema instanceof Type) {
+                $graph->add($schema);
+            }
+        }
+
+        return $graph;
+    }
+
+    /**
+     * @param  Type|array<int, Type>|null  $schemas
+     * @param  BreadcrumbList|array<int, array{name: string, url: string}>|null  $breadcrumb
+     */
+    public function toScript(Type|array|null $schemas = null, BreadcrumbList|array|null $breadcrumb = null): string
+    {
+        return $this->graph($schemas, $breadcrumb)->toScript();
+    }
+
+    public function organization(): ?Organization
+    {
+        if (! $this->cfg('organization.enabled')) {
+            return null;
+        }
+
+        $organization = $this->fill(Schema::organization(), [
+            'name' => $this->cfg('organization.name') ?? config('app.name'),
+            'legalName' => $this->cfg('organization.legal_name'),
+            'alternateName' => $this->cfg('organization.alternate_name'),
+            'description' => $this->cfg('organization.description'),
+            'email' => $this->cfg('organization.email'),
+            'telephone' => $this->cfg('organization.phone'),
+            'url' => config('app.url'),
+            'sameAs' => $this->nonEmpty($this->cfg('organization.same_as') ?? $this->cfg('social.same_as')),
+            'areaServed' => $this->cfg('organization.area_served'),
+            'slogan' => $this->translate($this->cfg('organization.slogan')),
+        ]);
+
+        if ($logo = $this->organizationLogo()) {
+            $organization->logo($logo);
+        }
+
+        if ($image = $this->cfg('organization.image')) {
+            $organization->image(Schema::imageObject()->url($image));
+        }
+
+        if ($address = $this->postalAddress()) {
+            $organization->address($address);
+        }
+
+        if ($contact = $this->contactPoint()) {
+            $organization->contactPoint($contact);
+        }
+
+        return $organization;
+    }
+
+    public function webSite(): ?WebSite
+    {
+        if (! $this->cfg('website.enabled')) {
+            return null;
+        }
+
+        return $this->fill(Schema::webSite(), [
+            'name' => $this->cfg('website.name') ?? config('app.name'),
+            'description' => $this->cfg('website.description'),
+            'url' => config('app.url'),
+            'sameAs' => $this->nonEmpty($this->cfg('website.same_as') ?? $this->cfg('social.same_as')),
+            'inLanguage' => app()->getLocale(),
+        ]);
+    }
+
+    /**
+     * @param  BreadcrumbList|array<int, array{name: string, url: string}>|null  $custom
+     */
+    public function breadcrumbList(BreadcrumbList|array|null $custom = null): ?BreadcrumbList
+    {
+        if ($custom instanceof BreadcrumbList) {
+            return $custom;
+        }
+
+        if (! $this->cfg('breadcrumb.enabled')) {
+            return null;
+        }
+
+        return Schema::breadcrumbList()
+            ->name(config('app.name'))
+            ->itemListElement($this->breadcrumbItems(is_array($custom) ? $custom : null));
+    }
+
+    /**
+     * @param  array<int, array{name: string, url: string}>|null  $custom
+     * @return array<int, ListItem>
+     */
+    protected function breadcrumbItems(?array $custom): array
+    {
+        $appUrl = rtrim((string) config('app.url'), '/');
+        $items = [$this->breadcrumbEntry(1, (string) config('app.name'), $appUrl)];
+        $position = 2;
+
+        if (is_array($custom)) {
+            foreach ($custom as $entry) {
+                $items[] = $this->breadcrumbEntry($position++, $entry['name'], $entry['url']);
+            }
+
+            return $items;
+        }
+
+        if (Route::currentRouteName() !== $this->cfg('breadcrumb.home_route')) {
+            $items[] = $this->breadcrumbEntry($position, $this->title(), URL::current());
+        }
+
+        return $items;
+    }
+
+    protected function breadcrumbEntry(int $position, string $name, string $url): ListItem
+    {
+        return Schema::listItem()
+            ->position($position)
+            ->item(
+                Schema::webPage()
+                    ->name($name)
+                    ->url($url)
+                    ->setProperty('@id', $url)
+            );
+    }
+
+    protected function organizationLogo(): ?ImageObject
+    {
+        $src = $this->cfg('organization.logo.src');
+
+        if (! $src) {
+            return null;
+        }
+
+        return $this->fill(Schema::imageObject()->url($src), [
+            'width' => $this->cfg('organization.logo.width'),
+            'height' => $this->cfg('organization.logo.height'),
+        ]);
+    }
+
+    protected function postalAddress(): ?PostalAddress
+    {
+        $address = (array) $this->cfg('organization.address', []);
+
+        $props = [
+            'streetAddress' => $this->nonEmpty($address['street'] ?? null),
+            'addressLocality' => $address['city'] ?? null,
+            'addressRegion' => $address['region'] ?? null,
+            'postalCode' => $address['postal_code'] ?? null,
+            'addressCountry' => $address['country'] ?? null,
+            'telephone' => $this->cfg('organization.phone'),
+        ];
+
+        if (! array_filter($props)) {
+            return null;
+        }
+
+        return $this->fill(Schema::postalAddress(), $props);
+    }
+
+    protected function contactPoint(): ?ContactPoint
+    {
+        $props = [
+            'telephone' => $this->cfg('organization.phone'),
+            'email' => $this->cfg('organization.email'),
+            'hoursAvailable' => $this->openingHours(),
+            'areaServed' => $this->cfg('organization.area_served'),
+        ];
+
+        if (! array_filter($props)) {
+            return null;
+        }
+
+        return $this->fill(Schema::contactPoint(), $props);
+    }
+
+    protected function openingHours(): ?OpeningHoursSpecification
+    {
+        $hours = (array) $this->cfg('organization.opening_hours', []);
+        $days = $hours['days'] ?? [];
+
+        if (empty($days) || empty($hours['start']) || empty($hours['end'])) {
+            return null;
+        }
+
+        return Schema::openingHoursSpecification()
+            ->dayOfWeek($days)
+            ->opens($hours['start'])
+            ->closes($hours['end']);
+    }
+
+    /**
+     * Set every non-null property on the type.
+     *
+     * @template T of BaseType
+     *
+     * @param  T  $type
+     * @param  array<string, mixed>  $properties
+     * @return T
+     */
+    protected function fill(BaseType $type, array $properties): BaseType
+    {
+        foreach ($properties as $property => $value) {
+            if ($value !== null) {
+                $type->setProperty($property, $value);
+            }
+        }
+
+        return $type;
+    }
+
+    protected function nonEmpty(mixed $value): mixed
+    {
+        return is_array($value) && $value === [] ? null : $value;
+    }
+
+    protected function translate(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $translated = __($value);
+
+        return is_string($translated) ? $translated : null;
+    }
+
+    protected function isoDate(CarbonInterface|string|null $date): ?string
+    {
+        return match (true) {
+            $date instanceof CarbonInterface => $date->toIso8601String(),
+            is_string($date) && $date !== '' => $date,
+            default => null,
+        };
+    }
+
+    protected function cfg(string $key, mixed $default = null): mixed
+    {
+        return config("meta-tags.{$key}", $default);
+    }
+}

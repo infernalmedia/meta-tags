@@ -1,87 +1,109 @@
 # Architecture
 
-Single-purpose Laravel package: one Blade view component that emits everything
-a page `<head>` needs — SEO, Open Graph and Twitter Card meta tags, site
-verifications, a schema.org JSON-LD graph, and Google Tag Manager (script and
-noscript).
+Laravel package (PHP 8.5+, Laravel 13+) that emits everything a page `<head>`
+needs: SEO/Open Graph/Twitter meta tags, canonical + hreflang links, site
+verifications, a schema.org JSON-LD graph, tracking snippets (GTM, Facebook
+Pixel, MS Clarity), plus a generated `robots.txt` with AI crawler policies
+and an optional `llms.txt` endpoint.
 
-Built on `spatie/laravel-package-tools` (`MetaTagsServiceProvider` registers the
-config file, the views namespace `meta-tags::`, and the component under the
-`infernal` prefix → `<x-infernal-meta-tags>`).
+Built on `spatie/laravel-package-tools`: `MetaTagsServiceProvider` registers
+config, views (`meta-tags::`), the component under the `infernal` prefix
+(`<x-infernal-meta-tags>`) plus a plain `<x-meta-tags>` alias
+(`component.alias`), two singletons (`MetaTags`, `RobotsTxtGenerator`), the
+`meta-tags:upgrade` command, and config-gated routes.
 
 ## Data flow
 
 ```
-<x-infernal-meta-tags description page-title meta-image custom-breadcrumb />
+<x-meta-tags title description image type canonical updated-at
+             breadcrumb article hreflang noindex schemas />
         │
         ▼
 MetaTags component (src/Views/Components/MetaTags.php)
-  constructor stores the four props; public get* methods read
-  config('meta-tags.*'), config('app.*'), current URL/route/locale
+  thin shell — stores props, delegates everything to the service
         │
         ▼
-meta-tags::components.meta-tags (resources/views/components/meta-tags.blade.php)
-  inline output: <title>, robots, description, verifications, og:*, twitter:*
-  @push('head-js')  → GTM <script>            (when tag tracking enabled)
-  @push('js')       → {!! $getSchema() !!}    (schema.org JSON-LD)
-  @push('top-body') → GTM <noscript> iframe   (when tag tracking enabled)
+MetaTags service (src/MetaTags.php, singleton)
+  resolves each value: prop > config('meta-tags.*') > app config/route/URL
+  public API: title, description, canonical, image, ogData, ogLocale(+Alternates),
+  ogImage, twitterData, articleData, hrefLangLinks, robotsDirectives,
+  verifications, gtm(+EnvParameters), facebookPixelId, msClarityId, aiMetas,
+  llmsTxtUrl, fediverseCreator, extraMetas/Links, organization, webSite,
+  breadcrumbList, graph, toScript
+        │
+        ▼
+meta-tags::components.meta-tags (blade + partials/)
+  inline output: <title>, robots, description, verifications, canonical,
+    hreflang, og:*, twitter:*, article:*, AI metas, extra_metas/links
+  @pushOnce(config('meta-tags.stacks.json_ld'))    → JSON-LD graph
+  @pushOnce(config('meta-tags.stacks.gtm_script')) → GTM <script>
+  @pushOnce(config('meta-tags.stacks.gtm_noscript'))→ GTM <noscript>
+  @pushOnce(config('meta-tags.stacks.facebook_pixel')) → FB Pixel
+  @pushOnce(config('meta-tags.stacks.ms_clarity'))     → MS Clarity
+  (stack value null → inline at component position)
 ```
 
-The component class holds no state beyond the four constructor props; every
-getter recomputes from config on each call, and the template calls them
-directly (`$getTitle()`, `$getSchema()`, …).
+Null semantics: `null` = "not emitted" for every config key and prop. A prop
+set to `null` defers to config; a config `null` disables the tag.
+
+Extension seam: service internals are `protected` — apps subclass `MetaTags`
+and rebind `MetaTags::class` (the provider only binds when unbound). The
+component, facade, `RobotsTxtController` and `EmitRobotsTagHeaders` all
+resolve that abstract, so the subclass applies everywhere.
 
 ## Host-app contract
 
 The package assumes the consuming app provides:
 
-- three Blade stacks in its layout: `@stack('head-js')` inside `<head>`,
-  `@stack('js')` before `</body>`, `@stack('top-body')` right after `<body>`
-- a route named `home` (breadcrumb generation only emits a second
-  `ListItem` when `Route::currentRouteName() !== 'home'`)
-- `config('app.name')` and `config('app.url')` (site name, schema URLs, logo)
-- an image at `{app.url}/images/logo.png` (schema logo + default og image)
-- optional: a `BreadcrumbList` built with `spatie/schema-org` passed as
-  `custom-breadcrumb` to override the auto breadcrumb
-
-## Configuration surface
-
-`config/meta-tags.php` (publishable via `meta-tags-config` tag). Keys mix
-snake_case and camelCase — historical, keep as-is:
-
-| Key | Env | Effect |
-| --- | --- | --- |
-| `show_website_to_robots` | `SHOW_WEBSITE_TO_ROBOTS` | `false` → renders `noindex nofollow` |
-| `enable_facebook_tracking` | `ENABLE_FACEBOOK_TRACKING` | gates `facebook-domain-verification` |
-| `enable_google_tag_tracking` | `ENABLE_GOOGLE_TAG_TRACKING` | gates all GTM output |
-| `opening_hours_start` / `opening_hours_end` | `OPENING_HOURS_*` | schema `OpeningHoursSpecification` (Mon–Fri, hardcoded days) |
-| `social_networks.*` | — | `default_image`, `facebook`, `twitter` (`@sameAs`, twitter site/creator) |
-| `slogan` | — | passed through `__()` for the Organization slogan |
-| `googleSiteVerification` | `GOOGLE_SITE_VERIFICATION` | verification meta |
-| `facebookDomainVerification` | `FACEBOOK_DOMAIN_VERIFICATION` | verification meta |
-| `googleTagManager` / `googleTagManagerAuth` / `googleTagManagerEnv` | `GOOGLE_TAG_MANAGER*` | GTM id + optional env-preview query params |
-| `organization.*` | — | `postalAddress` + `contactPoint` data (phone, postal code, address, city, region, country) |
+- Blade stacks matching `stacks.*` values (defaults: `head-js` in `<head>`,
+  `js` before `</body>`, `top-body` after `<body>`), or remap/inline via config
+- `config('app.name')` and `config('app.url')` — site name, schema URLs,
+  `og:site_name` fallback
+- a route named `breadcrumb.home_route` (default `home`) — the auto
+  breadcrumb only appends the current page when not on it
+- for `robots.txt`: `robots_txt.enabled = true` and **no** static
+  `public/robots.txt` (a physical file is served before PHP ever runs)
 
 ## schema.org graph
 
-`getSchema()` builds a `Spatie\SchemaOrg\Graph` rendered as one JSON-LD
-`<script>` containing:
+`graph()` (spatie/schema-org v5) renders one JSON-LD `<script>` containing:
 
-- `Organization` — name, description, logo, address, contactPoint with opening
-  hours, `sameAs` social links, translated slogan; `areaServed` is hardcoded
-  to `North_America`
-- `WebSite` — name, description, url, `sameAs`, `inLanguage` from app locale
-- `BreadcrumbList` — custom one if provided, else position 1 = app home page,
-  position 2 = current page (skipped on the `home` route)
+- `Organization` — config-driven name/legalName/alternateName/email/phone/
+  url/sameAs/areaServed/slogan (`__()` translated), logo `ImageObject`,
+  `PostalAddress`, `ContactPoint` with `OpeningHoursSpecification`;
+  dropped entirely when `organization.enabled` is false
+- `WebSite` — name, description, url, sameAs, `inLanguage` (app locale);
+  gated by `website.enabled`
+- `BreadcrumbList` — prop `BreadcrumbList` instance wins; else position 1 =
+  app home, position 2+ = prop array entries, or the current page (skipped
+  on the home route)
+- any `Type`s passed via the `schemas` prop or `graph($schemas)` — host apps
+  reuse `organization()` inside their own `blogPosting`/`jobPosting` nodes
 
-## Known limitations
+## robots.txt generation
 
-- `contactPoint`/`Organization.telephone` read `meta-tags.phone`, but the
-  phone actually lives under `meta-tags.organization.phone` → renders `null`.
-- `twitter:title` uses the raw `$pageTitle` prop instead of `getTitle()`, so
-  the tag is omitted when no title is passed.
-- `og:updated_time` is always `null` (tag skipped).
-- `DEFAULT_IMAGE` const, `meta-tags.phone` reads, and the `composer.json`
-  autoload/alias entries listed in AGENTS.md are dead code.
-- GTM environment name is spelled `getGoogleTagManagerEnvironnement`.
-- No tests; verification is PHPStan level 5 + Pint only.
+`RobotsTxtGenerator::generate(?string $baseUrl)` builds the body:
+
+1. `robots_txt.user_agents` — per-agent `Allow:`/`Disallow:` blocks
+2. `ai.crawlers` map — `allow`/`disallow`/`null` per agent; the shipped
+   preset blocks training crawlers and allows search/user-triggered ones,
+   plus the shared `__usage_ai-training` token (`ai.usage_ai_training`)
+3. `Sitemap:` lines — `robots_txt.sitemaps`: `null` → `{request
+   host}/sitemap.xml`, `[]` → none, or an explicit list (relative entries
+   resolved against the request scheme+host → multi-domain/tenant safe)
+4. `Crawl-delay:` when set
+
+Served three ways: auto-registered `GET /robots.txt` route
+(`robots_txt.enabled`), publishable `ServeGeneratedRobotsTxt` middleware
+(`vendor:publish --tag=meta-tags-middleware`), or directly via the generator.
+
+## Known constraints
+
+- `og:locale` requires `language_TERRITORY` (`fr_CA`) — dash locales are
+  converted; a bare `fr` is emitted as-is (OGP tolerates it).
+- `twitter:card` needs an image URL when `summary_large_image` is configured.
+- `meta-tags:upgrade` only migrates the published config file; renamed blade
+  props (`page-title` → `title`, `meta-image` → `image`,
+  `custom-breadcrumb` → `breadcrumb`) are manual (see MIGRATION.md).
+- schema-org v5 removed `Quantity`-typed props; `Type` is an interface —
+  `getProperty`/`setProperty` live on `BaseType`.

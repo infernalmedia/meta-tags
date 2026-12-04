@@ -1,93 +1,127 @@
-<title>{{ $getTitle() }}</title>
-@if (!config('meta-tags.show_website_to_robots'))
+<title>{{ $meta->title($title) }}</title>
+
+@if ($meta->description($description))
+    <meta name="description"
+          content="{{ $meta->description($description) }}">
+@endif
+
+@if ($canonicalUrl = $meta->canonical($canonical))
+    <link rel="canonical"
+          href="{{ $canonicalUrl }}">
+@endif
+
+@if ($meta->robotsDirectives($noindex))
     <meta name="robots"
-          content="noindex nofollow" />
-@endif
-<meta name="description"
-      content="{{ $getDescription() }}">
-<link rel="shortlink"
-      href="{{ $getAppUrl() }}">
-
-@if ($getGoogleSiteVerification())
-    <meta name="google-site-verification"
-          content="{{ $getGoogleSiteVerification() }}" />
+          content="{{ $meta->robotsDirectives($noindex) }}" />
 @endif
 
-@if ($getFacebookDomainVerification())
-    <meta name="facebook-domain-verification"
-          content="{{ $getFacebookDomainVerification() }}" />
+@foreach ($meta->verifications() as $name => $content)
+    <meta name="{{ $name }}"
+          content="{{ $content }}" />
+@endforeach
+
+@foreach ($meta->hrefLangLinks($hreflang) as $locale => $url)
+    <link rel="alternate"
+          hreflang="{{ $locale }}"
+          href="{{ $url }}">
+@endforeach
+
+@foreach ($meta->ogData($type, $title, $description, $updatedAt) as $tag => $value)
+    <meta property="og:{{ $tag }}"
+          content="{!! $value !!}">
+@endforeach
+
+@foreach ($meta->ogLocaleAlternates($hreflang) as $locale)
+    <meta property="og:locale:alternate"
+          content="{{ $locale }}">
+@endforeach
+
+@foreach ($meta->ogImage($image) as $tag => $value)
+    <meta property="og:{{ $tag }}"
+          content="{!! $value !!}">
+@endforeach
+
+@foreach ($meta->twitterData($title, $description, $image) as $tag => $value)
+    <meta name="twitter:{{ $tag }}"
+          content="{{ $value }}" />
+@endforeach
+
+@foreach ($meta->articleData($article) as $tag => $value)
+    <meta property="article:{{ $tag }}"
+          content="{!! $value !!}">
+@endforeach
+
+@foreach ($meta->aiMetas() as $aiMeta)
+    <meta name="{{ $aiMeta['name'] }}"
+          content="{{ $aiMeta['content'] }}">
+@endforeach
+
+@if ($llmsTxt = $meta->llmsTxtUrl())
+    <link rel="describedby"
+          href="{{ $llmsTxt }}">
 @endif
 
-@foreach ($getOgData() as $tag => $value)
-    @if ($value !== null)
-        <meta property="og:{{ $tag }}"
-              content="{!! $value !!}">
-    @endif
+@if ($fediverseCreator = $meta->fediverseCreator())
+    <meta name="fediverse:creator"
+          content="{{ $fediverseCreator }}">
+@endif
+
+@foreach ($meta->extraMetas() as $extra)
+    <meta @isset($extra['name'])
+              name="{{ $extra['name'] }}"
+          @endisset
+          @isset($extra['property'])
+              property="{{ $extra['property'] }}"
+          @endisset
+          content="{{ $extra['content'] }}">
 @endforeach
 
-@foreach ($getOgImage() as $tag => $value)
-    @if ($value !== null)
-        <meta property="og:{{ $tag }}"
-              content="{!! $value !!}">
-    @endif
+@foreach ($meta->extraLinks() as $link)
+    <link @foreach ($link as $attribute => $value) {{ $attribute }}="{{ $value }}" @endforeach>
 @endforeach
 
-@foreach ($getTwitterData() as $tag => $value)
-    @if ($value !== null)
-        <meta name="twitter:{{ $tag }}"
-              content="{{ $value }}" />
+@if ($gtm = $meta->gtm())
+    @if (config('meta-tags.stacks.gtm_script'))
+        @pushOnce(config('meta-tags.stacks.gtm_script'), 'meta-tags-gtm')
+            @include('meta-tags::partials.gtm-script', ['gtm' => $gtm])
+        @endPushOnce
+    @else
+        @include('meta-tags::partials.gtm-script', ['gtm' => $gtm])
     @endif
-@endforeach
 
-@push('head-js')
-    @if ($getGoogleTagManagerKey())
-        <!-- Google Tag Manager -->
-        <script name="GTM-DataLayer">
-            window.dataLayer = window.dataLayer || [];
-        </script>
-        <script name="GTM-Script">
-            var gtmEnv = @json($getGoogleTagManagerEnvironnement());
-            (function(w, d, s, l, i) {
-                w[l] = w[l] || [];
-                w[l].push({
-                    'gtm.start': new Date().getTime(),
-                    event: 'gtm.js'
-                });
-                var f = d.getElementsByTagName(s)[0],
-                    j = d.createElement(s),
-                    dl = l != 'dataLayer' ? '&l=' + l : '';
-                j.async = true;
-
-                let queryParameters = i + dl;
-                queryParameters = gtmEnv ? queryParameters + gtmEnv : queryParameters
-
-                j.src =
-                    'https://www.googletagmanager.com/gtm.js?id=' + queryParameters
-
-                f.parentNode.insertBefore(j, f);
-            })(window, document, 'script', 'dataLayer', '{{ $getGoogleTagManagerKey() }}');
-        </script>
-        <!-- End Google Tag Manager -->
+    @if (config('meta-tags.stacks.gtm_noscript'))
+        @pushOnce(config('meta-tags.stacks.gtm_noscript'), 'meta-tags-gtm-noscript')
+            @include('meta-tags::partials.gtm-noscript', ['gtm' => $gtm])
+        @endPushOnce
+    @else
+        @include('meta-tags::partials.gtm-noscript', ['gtm' => $gtm])
     @endif
-@endpush
+@endif
 
-
-@push('js')
-    {!! $getSchema() !!}
-@endpush
-
-
-@push('top-body')
-    @if ($getGoogleTagManagerKey())
-        <!-- Google Tag Manager (noscript) -->
-        <noscript>
-            <iframe src="https://www.googletagmanager.com/ns.html?id={!! $getGoogleTagManagerKey() . $getGoogleTagManagerEnvironnement() !!}"
-                    height="0"
-                    title="google-tag-manager"
-                    width="0"
-                    style="display:none;visibility:hidden">
-            </iframe>
-        </noscript>
-        <!-- End Google Tag Manager (noscript) -->
+@if ($pixelId = $meta->facebookPixelId())
+    @if (config('meta-tags.stacks.facebook_pixel'))
+        @pushOnce(config('meta-tags.stacks.facebook_pixel'), 'meta-tags-fb-pixel')
+            @include('meta-tags::partials.facebook-pixel', ['pixelId' => $pixelId])
+        @endPushOnce
+    @else
+        @include('meta-tags::partials.facebook-pixel', ['pixelId' => $pixelId])
     @endif
-@endpush
+@endif
+
+@if ($clarityId = $meta->msClarityId())
+    @if (config('meta-tags.stacks.ms_clarity'))
+        @pushOnce(config('meta-tags.stacks.ms_clarity'), 'meta-tags-clarity')
+            @include('meta-tags::partials.ms-clarity', ['clarityId' => $clarityId])
+        @endPushOnce
+    @else
+        @include('meta-tags::partials.ms-clarity', ['clarityId' => $clarityId])
+    @endif
+@endif
+
+@if (config('meta-tags.stacks.json_ld'))
+    @pushOnce(config('meta-tags.stacks.json_ld'), 'meta-tags-json-ld')
+        @include('meta-tags::partials.json-ld', ['script' => $meta->toScript($schemas, $breadcrumb)])
+    @endPushOnce
+@else
+    @include('meta-tags::partials.json-ld', ['script' => $meta->toScript($schemas, $breadcrumb)])
+@endif

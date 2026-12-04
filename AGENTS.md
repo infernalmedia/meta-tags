@@ -1,40 +1,60 @@
 # AGENTS.md
 
-`infernalmedia/meta-tags` — Laravel package providing one Blade component,
-`<x-infernal-meta-tags>`, that renders `<head>` meta tags (SEO, Open Graph,
-Twitter Card, site verifications), a schema.org JSON-LD graph, and Google Tag
-Manager snippets.
+`infernalmedia/meta-tags` — Laravel package (PHP 8.5+, Laravel 13+) providing
+the `<x-meta-tags>` / `<x-infernal-meta-tags>` Blade components for `<head>`
+meta tags (SEO, Open Graph, Twitter Card, verifications), a schema.org
+JSON-LD graph, tracking snippets (GTM, Facebook Pixel, MS Clarity), a
+generated `robots.txt` with AI crawler policies, and a `llms.txt` endpoint.
 
-For internal data flow, the host-app contract, and known limitations, see
-[ARCHITECTURE.md](ARCHITECTURE.md).
+For data flow, the host-app contract, and the config reference, see
+[ARCHITECTURE.md](ARCHITECTURE.md). v1 → v2 upgrade path: [MIGRATION.md](MIGRATION.md).
 
 ## Commands
 
-- `composer analyse` — PHPStan level 5 via larastan (`src/` + `config/`)
+- `composer test` — PHPUnit 13 + orchestra/testbench (`tests/`, 94 tests)
+- `composer analyse` — PHPStan level 8 via larastan (`src/`, `config/`,
+  `tests/`); needs `--memory-limit=2G` on this codebase
 - `composer format` — Laravel Pint
-- No test suite exists (removed in 394ae37); `orchestra/testbench` is installed
-  for future tests. CI (`.github/workflows/phpstan.yml`) runs PHPStan only.
+
+CI (`.github/workflows/`) runs PHPStan (phpstan.yml) and the test suite
+(tests.yml), both on PHP 8.5.
 
 ## Layout
 
-- `src/MetaTagsServiceProvider.php` — spatie/laravel-package-tools provider;
-  registers config, views, and the component under the `infernal` prefix
-- `src/Views/Components/MetaTags.php` — the component; all tag-building logic
-  lives in its public methods
-- `resources/views/components/meta-tags.blade.php` — the template; invokes the
-  component's public methods as `$methodName()`
-- `config/meta-tags.php` — every package setting; keys mix snake_case and
-  camelCase, preserve existing names
+- `src/MetaTags.php` — the service (singleton): all tag-building logic
+  (`title()`, `ogData()`, `robotsDirectives()`, `organization()`,
+  `webSite()`, `breadcrumbList()`, `graph()`, `toScript()`, …). This is the
+  API — the component and facade are thin shells around it.
+- `src/Views/Components/MetaTags.php` — component: props only, delegates to
+  the service.
+- `resources/views/components/meta-tags.blade.php` + `partials/` — template;
+  pushes via `@pushOnce` into stacks named by `stacks.*` config.
+- `src/Support/RobotsTxtGenerator.php` — builds the robots.txt body from
+  `robots_txt.*` + `ai.crawlers` config (host-aware via the request URL).
+- `src/Http/Controllers/{RobotsTxtController,LlmsTxtController}.php` —
+  config-gated routes registered in the provider.
+- `src/Http/Middleware/EmitRobotsTagHeaders.php` — optional `X-Robots-Tag`.
+- `stubs/` — publishable `ServeGeneratedRobotsTxt` middleware and `llms.txt`.
+- `src/Console/Commands/UpgradeConfigCommand.php` — `meta-tags:upgrade`
+  (v1→v2 config rewrite, `--dry-run`, idempotent).
+- `config/meta-tags.php` — snake_case keys, `null` = not emitted.
 
 ## Gotchas
 
-- Public component methods are the template's API: renaming one means updating
-  the blade template, and vice versa.
-- The template `@push`es into three Blade stacks the host layout must define:
-  `head-js` (GTM script), `js` (JSON-LD), `top-body` (GTM noscript).
-- Auto-generated breadcrumbs assume the host app names its homepage route
-  `home`.
-- Template leftovers from the spatie package skeleton: `composer.json` maps
-  `database/factories/` and `workbench/app/` (absent) and declares a `MetaTags`
-  facade alias (class doesn't exist); `MetaTags::DEFAULT_IMAGE` is unused; the
-  README links a missing `CONTRIBUTING.md`.
+- `spatie/schema-org` v5: `Type` is an interface — `getProperty`/`setProperty`
+  live on `BaseType`, generated methods like `logo()` on concrete classes.
+  Service methods return concrete types (`?Organization`, `?WebSite`), tests
+  use `getProperty()` (no `__get` magic).
+- `null` semantics: every config key and prop accepts `null` = "not emitted".
+- Routes `/robots.txt` and `/llms.txt` are registered in `packageBooted` from
+  config — a static `public/robots.txt` always wins over the route.
+- In tests, provider boot-time config must be set before boot; to re-read
+  config mid-test, re-register with `app()->register(Provider::class, force: true)`.
+- larastan resolves `config()`/`config()->set()` to literal values — assertions
+  on dynamically-set values may need non-`assertSame` checks.
+- `robots_txt` is opt-in (`enabled: false`); `canonical` is on by default.
+- `component.alias` registers `<x-meta-tags>` — set `null` if the host app has
+  its own `MetaTags` component.
+- Extensibility seam: `src/MetaTags.php` internals are `protected` (not
+  `private`) so apps subclass and rebind `MetaTags::class`; the provider skips
+  its singleton when the abstract is already bound.

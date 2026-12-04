@@ -1,37 +1,35 @@
 # Laravel Meta-Tags Automatic Generation
 
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/infernalmedia/meta-tags.svg?style=flat-square)](https://packagist.org/packages/infernalmedia/meta-tags)
-[![GitHub Code Style Action Status](https://img.shields.io/github/actions/workflow/status/infernalmedia/meta-tags/fix-php-code-style-issues.yml?branch=main&label=code%20style&style=flat-square)](https://github.com/infernalmedia/meta-tags/actions?query=workflow%3A"Fix+PHP+code+style+issues"+branch%3Amain)
+[![GitHub Tests Action Status](https://img.shields.io/github/actions/workflow/status/infernalmedia/meta-tags/tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/infernalmedia/meta-tags/actions?query=workflow%3Atests+branch%3Amain)
 [![Total Downloads](https://img.shields.io/packagist/dt/infernalmedia/meta-tags.svg?style=flat-square)](https://packagist.org/packages/infernalmedia/meta-tags)
 
-This package provides a component that generates meta tags for your website.
+A Laravel package that generates everything a page `<head>` needs: SEO,
+Open Graph and Twitter Card meta tags, canonical and hreflang links, site
+verifications, a schema.org JSON-LD graph (Organization, WebSite,
+BreadcrumbList + your own types), analytics snippets (GTM, Facebook Pixel,
+Microsoft Clarity), and — optionally — a generated `robots.txt` with AI
+crawler policies and a `llms.txt` endpoint.
 
-Place the component in the head of your layout like this and you're good to go:
+Requires PHP 8.5+ and Laravel 13+. Upgrading from v1? See [MIGRATION.md](MIGRATION.md).
 
-```html
+```blade
 <head>
-    <x-infernal-meta-tags :page-title="$pageTitle ?? null"
-                          :meta-image="$seoImage ?? null"
-                          :custom-breadcrumb="$breadcrumb ?? null"
-                          :description="$pageDescription ?? null" />    
+    <x-meta-tags :title="$pageTitle ?? null"
+                 :description="$pageDescription ?? null"
+                 :image="$seoImage ?? null"
+                 :breadcrumb="$breadcrumb ?? null" />
 </head>
 ```
 
 ## Installation
 
-You can install the package via composer:
-
 ```bash
 composer require infernalmedia/meta-tags
-```
-
-You can publish the config file with:
-
-```bash
 php artisan vendor:publish --tag="meta-tags-config"
 ```
 
-Optionally, you can publish the views using
+Optionally publish the views:
 
 ```bash
 php artisan vendor:publish --tag="meta-tags-views"
@@ -39,12 +37,123 @@ php artisan vendor:publish --tag="meta-tags-views"
 
 ## Usage
 
+Two tags are registered: `<x-meta-tags>` (alias, disable via
+`component.alias`) and the guaranteed `<x-infernal-meta-tags>`.
+
+Every prop is nullable — `null` falls back to config, then to nothing emitted.
+
+| Prop | Type | Effect |
+| --- | --- | --- |
+| `title` | `?string` | Page title; formatted via `title.format` (`'{app} | {title}'`) |
+| `description` | `?string` | `meta[name=description]` + `og:`/`twitter:` descriptions |
+| `image` | `string\|array` | `og:image`/`twitter:image`, merged over `image.*` config defaults |
+| `type` | `?string` | `og:type` (`website`, `article`, …) |
+| `canonical` | `string\|bool\|null` | Canonical link; `false` disables |
+| `updated-at` | `Carbon\|string` | `og:updated_time` |
+| `breadcrumb` | `BreadcrumbList\|array` | Custom breadcrumb (`[['name'=>, 'url'=>]]`) |
+| `article` | `?array` | `article:*` properties |
+| `hreflang` | `?array` | `locale => url` map (`x-default` emitted last) |
+| `noindex` | `?bool` | Forces `noindex, nofollow` |
+| `schemas` | `Type\|Type[]` | Extra schema.org types added to the JSON-LD graph |
+
+### Programmatic access
+
+The `MetaTags` service (and `MetaTags` facade) exposes the same logic —
+useful in controllers to reuse the Organization/WebSite nodes inside your
+own schemas:
+
 ```php
-<x-infernal-meta-tags :page-title="$pageTitle ?? null"
-                      :meta-image="$seoImage ?? null"
-                      :custom-breadcrumb="$breadcrumb ?? null"
-                      :description="$pageDescription ?? null" />
+use Infernalmedia\MetaTags\MetaTags;
+use Spatie\SchemaOrg\Schema;
+
+Route::get('/blog/{post}', function (MetaTags $meta) {
+    $graph = $meta->graph(
+        Schema::blogPosting()->headline('…')->author($meta->organization()),
+        breadcrumb: [['name' => 'Blog', 'url' => '/blog']],
+    );
+
+    return view('post', ['schema' => $graph->toScript()]);
+});
 ```
+
+### robots.txt
+
+Set `robots_txt.enabled` to `true` to register `GET /robots.txt` (delete any
+static `public/robots.txt`). The generated file contains:
+
+- your `robots_txt.user_agents` rules (defaults to a permissive `*` block),
+- AI crawler policies from `ai.crawlers` — default preset blocks training
+  crawlers (`GPTBot`, `ClaudeBot`, `CCBot`, `Bytespider`, `Google-Extended`, …)
+  while allowing search/user-triggered agents (`OAI-SearchBot`,
+  `PerplexityBot`, …). Every entry accepts `allow`/`disallow`/`null`,
+- the shared `__usage_ai-training` token,
+- `Sitemap:` lines (defaults to `{request host}/sitemap.xml` — multi-domain
+  safe).
+
+Prefer a middleware (e.g. to intercept other paths too)? Publish ours:
+
+```bash
+php artisan vendor:publish --tag="meta-tags-middleware"  # app/Http/Middleware/ServeGeneratedRobotsTxt.php
+```
+
+### llms.txt
+
+Set `ai.llms_txt` to a file path to serve `GET /llms.txt` and emit
+`<link rel="describedby">`:
+
+```bash
+php artisan vendor:publish --tag="meta-tags-llms"  # starter llms.txt
+```
+
+### AI page-level controls
+
+`ai.meta.*` emits the vendor-backed controls: `Bingbot` `ai-training` /
+`ai-grounding` directives and TDMRep `tdm-reservation` / `tdm-policy`.
+
+### Stacks
+
+Snippets are pushed to Blade stacks via `@pushOnce`. `stacks.*` maps each
+feature to a stack your layout defines (`null` → rendered inline):
+
+```php
+'stacks' => [
+    'gtm_script' => 'head-js',
+    'gtm_noscript' => 'top-body',
+    'facebook_pixel' => 'head-js',
+    'ms_clarity' => 'head-js',
+    'json_ld' => 'js',
+],
+```
+
+### Middleware
+
+`Infernalmedia\MetaTags\Http\Middleware\EmitRobotsTagHeaders` adds
+`X-Robots-Tag` (same directives as the meta tag) to any response — register
+it where needed; gated by `robots.header`.
+
+### Extending
+
+Every building block on the service is `public` or `protected` — subclass it
+and rebind the container to customize any piece (the provider respects an
+existing binding, so bind in `register()` or `boot()`):
+
+```php
+use Infernalmedia\MetaTags\MetaTags;
+
+class AppMetaTags extends MetaTags
+{
+    protected function organizationLogo(): ?ImageObject
+    {
+        return Schema::imageObject()->url(asset('images/logo.png'));
+    }
+}
+
+// AppServiceProvider
+$this->app->singleton(MetaTags::class, fn () => new AppMetaTags);
+```
+
+The component, facade, controllers and middleware all resolve
+`MetaTags::class`, so the subclass is used everywhere.
 
 ## Changelog
 

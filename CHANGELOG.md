@@ -1,3 +1,60 @@
 # Changelog
 
 All notable changes to `meta-tags` will be documented in this file.
+
+## 2.0.0 - unreleased
+
+Full rewrite. Requires PHP 8.5+ and Laravel 13+. See MIGRATION.md.
+
+### Added
+
+- `MetaTags` singleton service + working `MetaTags` facade — the component is
+  now a thin shell; controllers can reuse `organization()`, `webSite()`,
+  `breadcrumbList()`, `graph()`, `toScript()`
+- `<x-meta-tags>` alias (configurable via `component.alias`)
+- New props: `type`, `canonical`, `updated-at`, `article`, `hreflang`,
+  `noindex`, `schemas`
+- `canonical` link (on by default, `URL::current()`)
+- `og:image:width/height/alt/type`, `og:locale:alternate` (derived from
+  hreflang), `article:*` properties, `fediverse:creator`, `extra_metas` /
+  `extra_links` escape hatches
+- `robots.noindex_environments` (default `['local', 'staging', 'development',
+  'testing']`), `EmitRobotsTagHeaders` middleware (`X-Robots-Tag`)
+- Generated `GET /robots.txt` (`robots_txt.enabled`) — per-agent rules,
+  AI crawler policy map (`ai.crawlers`), shared `__usage_ai-training` token,
+  `Sitemap:` lines resolved against the request host, `Crawl-delay`
+- Publishable `ServeGeneratedRobotsTxt` middleware
+  (`vendor:publish --tag=meta-tags-middleware`)
+- `GET /llms.txt` endpoint (`ai.llms_txt`) + `<link rel="describedby">`;
+  starter file via `vendor:publish --tag=meta-tags-llms`
+- AI metas: `Bingbot` `ai-training`/`ai-grounding`, TDMRep
+  `tdm-reservation`/`tdm-policy`
+- Facebook Pixel + Microsoft Clarity snippets
+- `meta-tags:upgrade` command migrating a published v1 config (`--dry-run`,
+  idempotent, keeps `env()` calls)
+- PHPUnit + testbench suite, PHPStan level 8
+
+### Changed
+
+- All config keys are snake_case; `null` = "not emitted" everywhere
+- Blade stacks are configurable via `stacks.*` (`null` → inline); snippets
+  emitted via `@pushOnce`
+- `og:locale` emits `fr_CA` (was invalid `fr-CA`)
+- `twitter:title` uses the resolved title (was omitted without a prop)
+- `og:updated_time` wired to the `updated-at` prop / `og.updated_time` config
+- Organization schema: phone now read from `organization.phone` (v1 read a
+  nonexistent `meta-tags.phone`); added email/legal_name/alternate_name,
+  configurable opening-hours days, `area_served`, logo dimensions
+
+### Removed
+
+- `rel="shortlink"`, dead `DEFAULT_IMAGE` constant, hardcoded
+  `{app.url}/images/logo.png` default, `show_website_to_robots` toggle
+  (mapped to `robots.directives`)
+- Props renamed: `page-title` → `title`, `meta-image` → `image`,
+  `custom-breadcrumb` → `breadcrumb`
+
+## 1.0.0
+
+- initial release: `<x-infernal-meta-tags>` component emitting SEO/OG/Twitter
+  tags, JSON-LD graph and GTM snippets
