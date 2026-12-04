@@ -5,6 +5,7 @@ on:
     paths:
       - '**.php'
       - 'phpunit.xml.dist'
+      - 'testbench.yaml*'
       - '.github/workflows/tests.yml'
   pull_request:
 
