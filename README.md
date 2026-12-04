@@ -127,12 +127,15 @@ feature to a stack your layout defines (`null` → rendered inline):
 
 ### Indexing kill switch
 
-`indexing.enabled` (`INDEXING_ENABLED` env, default `true`) is the one-flag
-way to shut indexing down — staging, tenant subsites, maintenance. When
-`false`:
+`indexing.enabled` (`INDEXING_ENABLED` env) is the indexing kill switch —
+**off by default**, so sites don't index until `INDEXING_ENABLED=true` is set
+in the deployment's `.env` (opt-in, matching v1's `show_website_to_robots`
+semantics; the legacy `SHOW_WEBSITE_TO_ROBOTS` env var is honored as a
+fallback). It doesn't rely on `APP_ENV`, so it also protects staging sites
+that run `APP_ENV=production`. While off:
 
 - `<meta name="robots">` and `X-Robots-Tag` emit `robots.noindex_directives`
-  everywhere (props/environments can't turn it back on),
+  everywhere (the `noindex` prop can't turn it back on),
 - the generated `robots.txt` collapses to `User-agent: *` / `Disallow: /`,
 - `GET /sitemap.xml` serves an empty urlset — the route is only registered
   in this state, so it shadows the app's real sitemap (a static

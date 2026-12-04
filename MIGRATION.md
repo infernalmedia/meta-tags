@@ -22,7 +22,7 @@ touch your blade views — see prop renames below.
 
 | v1 key | v2 key | Notes |
 | --- | --- | --- |
-| `show_website_to_robots` | `indexing.enabled` | `false` → noindex meta+header, `Disallow: /` robots.txt, empty `/sitemap.xml`. The `SHOW_WEBSITE_TO_ROBOTS` env var still works as fallback when `INDEXING_ENABLED` is unset (v1's implicit `false` default becomes `true` — env vars set explicitly are preserved) |
+| `show_website_to_robots` | `indexing.enabled` | `false` → noindex meta+header, `Disallow: /` robots.txt, empty `/sitemap.xml`. The `SHOW_WEBSITE_TO_ROBOTS` env var still works as fallback when `INDEXING_ENABLED` is unset, and the implicit `false` default is preserved — indexing stays opt-in |
 | `enable_facebook_tracking` | *(gates)* | `false` → `verification.facebook` and pixel stay `null` |
 | `enable_google_tag_tracking` | *(gates)* | `false` → `tracking.gtm` stays `null` |
 | `googleSiteVerification` | `verification.google` | `env('GOOGLE_SITE_VERIFICATION', <old>)` |
@@ -86,6 +86,6 @@ New props: `type`, `canonical`, `updated-at`, `article`, `hreflang`, `noindex`,
   starter file via `vendor:publish --tag=meta-tags-llms`.
 - AI metas: `Bingbot` (`ai-training`/`ai-grounding`) and TDMRep
   (`tdm-reservation`/`tdm-policy`).
-- `X-Robots-Tag` middleware (`EmitRobotsTagHeaders`), `noindex_environments`,
+- `X-Robots-Tag` middleware (`EmitRobotsTagHeaders`),
   `og:image:width/height/alt`, `article:*`, `fediverse:creator`,
   `extra_metas`/`extra_links` escape hatches.

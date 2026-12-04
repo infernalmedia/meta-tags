@@ -13,7 +13,7 @@ class RobotsTxtGenerator
     public function generate(?string $baseUrl = null): string
     {
         // Kill switch: nothing should be crawled — no point listing sitemaps.
-        if (! config('meta-tags.indexing.enabled', true)) {
+        if (! config('meta-tags.indexing.enabled', false)) {
             return "User-agent: *\nDisallow: /\n";
         }
 

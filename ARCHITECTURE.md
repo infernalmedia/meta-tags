@@ -82,10 +82,11 @@ The package assumes the consuming app provides:
 
 ## Indexing kill switch
 
-`indexing.enabled` (`INDEXING_ENABLED`, default `true`) short-circuits every
-indexing surface when `false`: `robotsDirectives()` returns
-`noindex_directives` unconditionally (meta tag and `X-Robots-Tag` — neither
-the `noindex` prop nor environments can re-enable), `RobotsTxtGenerator`
+`indexing.enabled` (`INDEXING_ENABLED`, default `false` — indexing is
+opt-in) short-circuits every indexing surface when `false`:
+`robotsDirectives()` returns `noindex_directives` unconditionally (meta tag
+and `X-Robots-Tag` — the `noindex` prop cannot re-enable),
+`RobotsTxtGenerator`
 collapses to `User-agent: *\nDisallow: /`, and a `GET /sitemap.xml` route
 serving an empty urlset is registered (shadowing the app's sitemap route;
 a static `public/sitemap.xml` still wins). The publishable

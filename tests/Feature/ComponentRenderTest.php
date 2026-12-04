@@ -52,31 +52,19 @@ class ComponentRenderTest extends TestCase
         $this->assertStringNotContainsString('rel="canonical"', $this->render('<x-infernal-meta-tags :canonical="false" />'));
     }
 
-    public function test_renders_noindex_in_configured_environment(): void
-    {
-        config()->set('meta-tags.robots.noindex_environments', ['testing']);
-
-        $this->assertStringContainsString('content="noindex, nofollow"', $this->render());
-    }
-
     public function test_renders_index_by_default(): void
     {
-        config()->set('meta-tags.robots.noindex_environments', []);
-
         $this->assertStringContainsString('content="index, follow"', $this->render());
     }
 
     public function test_noindex_prop_forces_directives(): void
     {
-        config()->set('meta-tags.robots.noindex_environments', []);
-
         $this->assertStringContainsString('content="noindex, nofollow"', $this->render('<x-infernal-meta-tags :noindex="true" />'));
     }
 
     public function test_indexing_kill_switch_renders_noindex(): void
     {
         config()->set('meta-tags.indexing.enabled', false);
-        config()->set('meta-tags.robots.noindex_environments', []);
 
         $this->assertStringContainsString('content="noindex, nofollow"', $this->render());
     }

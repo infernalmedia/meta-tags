@@ -37,22 +37,25 @@ return [
     ],
 
     /*
-     * Kill switch: false → <meta name="robots"> and X-Robots-Tag emit
-     * noindex_directives everywhere, the generated robots.txt collapses to
-     * "Disallow: /", and GET /sitemap.xml serves an empty urlset. The
-     * noindex prop and environments cannot override it back on.
+     * Indexing is OFF unless explicitly enabled — set INDEXING_ENABLED=true
+     * in the production .env. While off: <meta name="robots"> and
+     * X-Robots-Tag emit noindex_directives, the generated robots.txt
+     * collapses to "Disallow: /", and GET /sitemap.xml serves an empty
+     * urlset. The noindex prop cannot override it back on.
+     *
+     * Set per-deployment (.env) — works where env names are unreliable, e.g.
+     * staging sites running APP_ENV=production.
+     * Falls back to v1's SHOW_WEBSITE_TO_ROBOTS, itself defaulting to off.
      */
     'indexing' => [
-        'enabled' => (bool) env('INDEXING_ENABLED', env('SHOW_WEBSITE_TO_ROBOTS', true)),
+        'enabled' => (bool) env('INDEXING_ENABLED', env('SHOW_WEBSITE_TO_ROBOTS', false)),
     ],
 
     'robots' => [
         // Base content of <meta name="robots"> (null → tag omitted).
         'directives' => 'index, follow',
-        // Emitted instead when noindex applies (prop or environment match).
+        // Emitted instead when noindex applies (kill switch or noindex prop).
         'noindex_directives' => 'noindex, nofollow',
-        // app()->environment() values that force noindex.
-        'noindex_environments' => ['local', 'staging', 'development', 'testing'],
         // EmitRobotsTagHeaders middleware only acts when this is true.
         'header' => true,
     ],

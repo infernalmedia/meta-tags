@@ -11,6 +11,7 @@ class SitemapXmlTest extends TestCase
 {
     public function test_sitemap_route_absent_when_indexing_enabled(): void
     {
+        // TestCase enables indexing before boot — the route never registered.
         $this->get('/sitemap.xml')->assertNotFound();
     }
 

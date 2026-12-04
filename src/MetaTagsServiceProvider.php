@@ -46,7 +46,7 @@ class MetaTagsServiceProvider extends PackageServiceProvider
                 ->name('meta-tags.robots-txt');
         }
 
-        if (! config('meta-tags.indexing.enabled', true)) {
+        if (! config('meta-tags.indexing.enabled', false)) {
             Route::get('sitemap.xml', SitemapController::class)
                 ->name('meta-tags.sitemap');
         }

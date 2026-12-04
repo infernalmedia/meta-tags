@@ -202,25 +202,13 @@ class MetaTagsServiceTest extends TestCase
 
     public function test_robots_directives_default_config(): void
     {
-        config()->set('meta-tags.robots.noindex_environments', []);
-
         $this->assertSame('index, follow', $this->metaTags->robotsDirectives());
         $this->assertSame('noindex, nofollow', $this->metaTags->robotsDirectives(true));
-    }
-
-    public function test_robots_directives_environment_forces_noindex(): void
-    {
-        config()->set('meta-tags.robots.noindex_environments', ['testing']);
-
-        $this->assertSame('noindex, nofollow', $this->metaTags->robotsDirectives());
-        // Prop cannot remove an environment-based noindex.
-        $this->assertSame('noindex, nofollow', $this->metaTags->robotsDirectives(false));
     }
 
     public function test_robots_directives_null_omits_tag(): void
     {
         config()->set('meta-tags.robots.directives', null);
-        config()->set('meta-tags.robots.noindex_environments', []);
 
         $this->assertNull($this->metaTags->robotsDirectives());
     }
@@ -308,7 +296,6 @@ class MetaTagsServiceTest extends TestCase
     public function test_indexing_kill_switch_forces_noindex_and_cannot_be_overridden(): void
     {
         config()->set('meta-tags.indexing.enabled', false);
-        config()->set('meta-tags.robots.noindex_environments', []);
 
         $this->assertSame('noindex, nofollow', $this->metaTags->robotsDirectives());
         $this->assertSame('noindex, nofollow', $this->metaTags->robotsDirectives(false));
