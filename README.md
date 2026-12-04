@@ -193,6 +193,7 @@ Please review [our security policy](../../security/policy) on how to report secu
 ## Credits
 
 - [Jean Lalande](https://github.com/jlalande)
+- [Guillaume Ernst](https://github.com/guillaume-infernal)
 - [All Contributors](../../contributors)
 
 ## License

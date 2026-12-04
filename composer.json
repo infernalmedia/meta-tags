@@ -13,6 +13,11 @@
             "name": "Jean Lalande",
             "email": "jean.lalande@infernal.media",
             "role": "Developer"
+        },
+        {
+            "name": "Guillaume Ernst",
+            "email": "guillaume.ernst@infernal.media",
+            "role": "Developer"
         }
     ],
     "require": {
