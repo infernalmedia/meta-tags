@@ -2,6 +2,7 @@
 
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/infernalmedia/meta-tags.svg?style=flat-square)](https://packagist.org/packages/infernalmedia/meta-tags)
 [![GitHub Tests Action Status](https://img.shields.io/github/actions/workflow/status/infernalmedia/meta-tags/tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/infernalmedia/meta-tags/actions?query=workflow%3Atests+branch%3Amain)
+[![GitHub Code Style Action Status](https://img.shields.io/github/actions/workflow/status/infernalmedia/meta-tags/fix-php-code-style-issues.yml?branch=main&label=code%20style&style=flat-square)](https://github.com/infernalmedia/meta-tags/actions?query=workflow%3Afix-php-code-style-issues.yml+branch%3Amain)
 [![Total Downloads](https://img.shields.io/packagist/dt/infernalmedia/meta-tags.svg?style=flat-square)](https://packagist.org/packages/infernalmedia/meta-tags)
 
 A Laravel package that generates everything a page `<head>` needs: SEO,
