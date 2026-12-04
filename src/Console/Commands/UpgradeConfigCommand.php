@@ -86,7 +86,8 @@ class UpgradeConfigCommand extends Command
     {
         return array_key_exists('robots_txt', $config)
             || array_key_exists('tracking', $config)
-            || array_key_exists('verification', $config);
+            || array_key_exists('verification', $config)
+            || array_key_exists('indexing', $config);
     }
 
     /**
