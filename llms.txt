@@ -1,0 +1,36 @@
+# infernalmedia/meta-tags
+
+> Laravel package providing the `<x-infernal-meta-tags>` Blade component, which
+> renders `<head>` meta tags (SEO, Open Graph, Twitter Card, Google/Facebook
+> site verifications), a schema.org JSON-LD graph (Organization, WebSite,
+> BreadcrumbList), and Google Tag Manager snippets. PHP ^8.3, Laravel 10–13,
+> built on spatie/laravel-package-tools and spatie/schema-org.
+
+## Docs
+
+- [README.md](README.md): installation, publishing config/views, usage
+- [ARCHITECTURE.md](ARCHITECTURE.md): data flow, host-app contract (Blade
+  stacks, `home` route), config reference, known limitations
+- [AGENTS.md](AGENTS.md): commands (composer analyse/format) and gotchas for
+  coding agents
+- [CHANGELOG.md](CHANGELOG.md): release history
+
+## Source
+
+- [src/MetaTagsServiceProvider.php](src/MetaTagsServiceProvider.php): package
+  service provider; registers config, views, and the `infernal`-prefixed
+  component
+- [src/Views/Components/MetaTags.php](src/Views/Components/MetaTags.php):
+  component class — all tag-building logic in public get* methods
+- [resources/views/components/meta-tags.blade.php](resources/views/components/meta-tags.blade.php):
+  template emitting the tags and pushing GTM/JSON-LD into `head-js`, `js`,
+  `top-body` stacks
+- [config/meta-tags.php](config/meta-tags.php): all package settings and their
+  env vars
+
+## Optional
+
+- [phpstan.neon.dist](phpstan.neon.dist): PHPStan level 5 (larastan), paths
+  `src/` + `config/`
+- [.github/workflows/phpstan.yml](.github/workflows/phpstan.yml): CI, runs
+  PHPStan on PHP 8.4
