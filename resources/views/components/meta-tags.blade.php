@@ -28,7 +28,7 @@
 
 @foreach ($meta->ogData($type, $title, $description, $updatedAt) as $tag => $value)
     <meta property="og:{{ $tag }}"
-          content="{!! $value !!}">
+          content="{{ $value }}">
 @endforeach
 
 @foreach ($meta->ogLocaleAlternates($hreflang) as $locale)
@@ -38,7 +38,7 @@
 
 @foreach ($meta->ogImage($image) as $tag => $value)
     <meta property="og:{{ $tag }}"
-          content="{!! $value !!}">
+          content="{{ $value }}">
 @endforeach
 
 @foreach ($meta->twitterData($title, $description, $image) as $tag => $value)
@@ -48,7 +48,7 @@
 
 @foreach ($meta->articleData($article) as $tag => $value)
     <meta property="article:{{ $tag }}"
-          content="{!! $value !!}">
+          content="{{ $value }}">
 @endforeach
 
 @foreach ($meta->aiMetas() as $aiMeta)

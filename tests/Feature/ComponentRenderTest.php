@@ -15,6 +15,28 @@ class ComponentRenderTest extends TestCase
         return Blade::render($component);
     }
 
+    public function test_meta_values_are_html_escaped(): void
+    {
+        $payload = '"><script>alert(1)</script>';
+
+        $html = Blade::render(
+            '<x-infernal-meta-tags :title="$evil" :article="[\'author\' => $evil]" />',
+            ['evil' => $payload]
+        );
+
+        $this->assertStringNotContainsString($payload, $html);
+        $this->assertStringContainsString('&quot;&gt;&lt;script&gt;', $html);
+    }
+
+    public function test_stored_entities_render_as_real_characters(): void
+    {
+        $html = $this->render('<x-infernal-meta-tags title="Caf&eacute; &amp; Restaurant" />');
+
+        $this->assertStringContainsString('Café &amp; Restaurant', $html);
+        $this->assertStringNotContainsString('&eacute;', $html);
+        $this->assertStringNotContainsString('&amp;amp;', $html);
+    }
+
     public function test_renders_title_from_app_name(): void
     {
         config()->set('app.name', 'Mon Site');

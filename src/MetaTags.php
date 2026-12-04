@@ -30,18 +30,20 @@ class MetaTags
         $title ??= $this->cfg('title.default');
 
         if ($title === null) {
-            return (string) config('app.name');
+            return html_entity_decode((string) config('app.name'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
 
         return strtr(
             (string) $this->cfg('title.format', '{app} | {title}'),
-            ['{app}' => (string) config('app.name'), '{title}' => $title]
+            ['{app}' => $this->decode((string) config('app.name')), '{title}' => $this->decode($title)]
         );
     }
 
     public function description(?string $description = null): ?string
     {
-        return $description ?? $this->cfg('description');
+        $description = $this->decode($description ?? $this->cfg('description'));
+
+        return is_string($description) ? $description : null;
     }
 
     /**
@@ -55,6 +57,8 @@ class MetaTags
         if ($canonical === true) {
             return URL::current();
         }
+
+        $canonical = $this->decode($canonical);
 
         return is_string($canonical) && $canonical !== '' ? $canonical : null;
     }
@@ -88,7 +92,7 @@ class MetaTags
 
         $image['src'] = $src;
 
-        return array_filter($image, fn ($value) => $value !== null);
+        return array_map($this->decode(...), array_filter($image, fn ($value) => $value !== null));
     }
 
     /**
@@ -100,7 +104,7 @@ class MetaTags
         ?string $description = null,
         CarbonInterface|string|null $updatedAt = null
     ): array {
-        return array_filter([
+        return array_map($this->decode(...), array_filter([
             'type' => $type ?? $this->cfg('og.type'),
             'title' => $this->title($title),
             'description' => $this->description($description),
@@ -108,7 +112,7 @@ class MetaTags
             'locale' => $this->ogLocale(),
             'site_name' => $this->cfg('og.site_name') ?? config('app.name'),
             'updated_time' => $this->isoDate($updatedAt ?? $this->cfg('og.updated_time')),
-        ], fn ($value) => $value !== null);
+        ], fn ($value) => $value !== null));
     }
 
     public function ogLocale(): ?string
@@ -193,7 +197,7 @@ class MetaTags
             'image:alt' => $image['alt'] ?? null,
         ], fn ($value) => is_scalar($value));
 
-        return array_map('strval', $tags);
+        return array_map('strval', array_map($this->decode(...), $tags));
     }
 
     /**
@@ -206,7 +210,7 @@ class MetaTags
     {
         $article = array_merge((array) $this->cfg('article', []), $article ?? []);
 
-        return array_filter($article, fn ($value) => $value !== null);
+        return array_map($this->decode(...), array_filter($article, fn ($value) => $value !== null));
     }
 
     /**
@@ -385,16 +389,16 @@ class MetaTags
         }
 
         $organization = $this->fill(Schema::organization(), [
-            'name' => $this->cfg('organization.name') ?? config('app.name'),
-            'legalName' => $this->cfg('organization.legal_name'),
-            'alternateName' => $this->cfg('organization.alternate_name'),
-            'description' => $this->cfg('organization.description'),
+            'name' => $this->decode($this->cfg('organization.name') ?? config('app.name')),
+            'legalName' => $this->decode($this->cfg('organization.legal_name')),
+            'alternateName' => $this->decode($this->cfg('organization.alternate_name')),
+            'description' => $this->decode($this->cfg('organization.description')),
             'email' => $this->cfg('organization.email'),
             'telephone' => $this->cfg('organization.phone'),
             'url' => config('app.url'),
             'sameAs' => $this->nonEmpty($this->cfg('organization.same_as') ?? $this->cfg('social.same_as')),
             'areaServed' => $this->cfg('organization.area_served'),
-            'slogan' => $this->translate($this->cfg('organization.slogan')),
+            'slogan' => $this->decode($this->translate($this->cfg('organization.slogan'))),
         ]);
 
         if ($logo = $this->organizationLogo()) {
@@ -423,8 +427,8 @@ class MetaTags
         }
 
         return $this->fill(Schema::webSite(), [
-            'name' => $this->cfg('website.name') ?? config('app.name'),
-            'description' => $this->cfg('website.description'),
+            'name' => $this->decode($this->cfg('website.name') ?? config('app.name')),
+            'description' => $this->decode($this->cfg('website.description')),
             'url' => config('app.url'),
             'sameAs' => $this->nonEmpty($this->cfg('website.same_as') ?? $this->cfg('social.same_as')),
             'inLanguage' => app()->getLocale(),
@@ -480,7 +484,7 @@ class MetaTags
             ->position($position)
             ->item(
                 Schema::webPage()
-                    ->name($name)
+                    ->name(html_entity_decode($name, ENT_QUOTES | ENT_HTML5, 'UTF-8'))
                     ->url($url)
                     ->setProperty('@id', $url)
             );
@@ -569,6 +573,18 @@ class MetaTags
         }
 
         return $type;
+    }
+
+    /**
+     * Normalize stored entities (&eacute;, &amp;amp;, &quot;) to real
+     * characters — Blade and the JSON-LD encoder re-escape what their
+     * context requires. Non-strings pass through.
+     */
+    protected function decode(mixed $value): mixed
+    {
+        return is_string($value)
+            ? html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8')
+            : $value;
     }
 
     protected function nonEmpty(mixed $value): mixed

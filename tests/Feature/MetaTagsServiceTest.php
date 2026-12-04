@@ -200,6 +200,15 @@ class MetaTagsServiceTest extends TestCase
         $this->assertSame([], $this->metaTags->hrefLangLinks());
     }
 
+    public function test_stored_entities_decode_to_real_characters(): void
+    {
+        config()->set('app.name', 'Caf&eacute; &amp;co');
+
+        $this->assertSame('Café &co | Le début', $this->metaTags->title('Le d&eacute;but'));
+        // &amp;amp; is the encoding of the literal text "&amp;" — one decode level.
+        $this->assertSame('A &amp; B', $this->metaTags->description('A &amp;amp; B'));
+    }
+
     public function test_robots_directives_default_config(): void
     {
         $this->assertSame('index, follow', $this->metaTags->robotsDirectives());
