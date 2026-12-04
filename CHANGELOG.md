@@ -2,7 +2,7 @@
 
 All notable changes to `meta-tags` will be documented in this file.
 
-## 2.0.0 - unreleased
+## 2.0.0 - 2026-12-04
 
 Full rewrite. Requires PHP 8.5+ and Laravel 13+. See MIGRATION.md.
 
