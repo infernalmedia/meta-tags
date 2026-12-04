@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Infernalmedia\MetaTags\Support\RobotsTxtGenerator;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Serves the generated robots.txt (driven by config('meta-tags.robots_txt')
+ * and config('meta-tags.ai.*')), and an empty sitemap.xml when the
+ * indexing.enabled kill switch is off. Add it to the global middleware
+ * stack — and delete any static public/robots.txt, which would be served
+ * first. Middleware interception wins regardless of route order, unlike the
+ * package's config-gated routes.
+ */
+class ServeGeneratedRobotsTxt
+{
+    public function __construct(private readonly RobotsTxtGenerator $robots) {}
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        if ($request->is('robots.txt') && config('meta-tags.robots_txt.enabled')) {
+            return response(
+                $this->robots->generate($request->getSchemeAndHttpHost()),
+                200,
+                ['Content-Type' => 'text/plain; charset=UTF-8']
+            );
+        }
+
+        if ($request->is('sitemap.xml') && ! config('meta-tags.indexing.enabled', false)) {
+            return response(
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>',
+                200,
+                ['Content-Type' => 'application/xml; charset=UTF-8']
+            );
+        }
+
+        return $next($request);
+    }
+}

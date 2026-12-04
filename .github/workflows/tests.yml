@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  push:
+    paths:
+      - '**.php'
+      - 'phpunit.xml.dist'
+      - 'testbench.yaml*'
+      - '.github/workflows/tests.yml'
+  pull_request:
+
+jobs:
+  tests:
+    name: phpunit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      - name: Install composer dependencies
+        uses: ramsey/composer-install@4.0.0
+
+      - name: Run tests
+        run: ./vendor/bin/phpunit
