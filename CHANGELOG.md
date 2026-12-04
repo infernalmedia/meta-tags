@@ -21,8 +21,9 @@ Full rewrite. Requires PHP 8.5+ and Laravel 13+. See MIGRATION.md.
 - `EmitRobotsTagHeaders` middleware (`X-Robots-Tag`)
 - `indexing.enabled` kill switch (default `false` — indexing is opt-in,
   matching v1 semantics; honors the legacy `SHOW_WEBSITE_TO_ROBOTS` env var
-  as fallback) — forces `noindex` meta+header, collapses the generated
-  `robots.txt` to `Disallow: /`, and serves an empty `GET /sitemap.xml`
+  as fallback) — forces `noindex` meta+header, serves an empty
+  `GET /sitemap.xml`, suppresses `llms.txt`, and keeps `robots.txt`
+  permissive so crawlers can read noindex and deindex
 - Generated `GET /robots.txt` (`robots_txt.enabled`) — per-agent rules,
   AI crawler policy map (`ai.crawlers`), shared `__usage_ai-training` token,
   `Sitemap:` lines resolved against the request host, `Crawl-delay`

@@ -85,13 +85,15 @@ The package assumes the consuming app provides:
 `indexing.enabled` (`INDEXING_ENABLED`, default `false` — indexing is
 opt-in) short-circuits every indexing surface when `false`:
 `robotsDirectives()` returns `noindex_directives` unconditionally (meta tag
-and `X-Robots-Tag` — the `noindex` prop cannot re-enable),
-`RobotsTxtGenerator`
-collapses to `User-agent: *\nDisallow: /`, and a `GET /sitemap.xml` route
-serving an empty urlset is registered (shadowing the app's sitemap route;
-a static `public/sitemap.xml` still wins). The publishable
-`ServeGeneratedRobotsTxt` middleware intercepts `sitemap.xml` identically,
-independent of route order.
+and `X-Robots-Tag` — the `noindex` prop cannot re-enable), a
+`GET /sitemap.xml` route serving an empty urlset is registered (shadowing
+the app's sitemap route; a static `public/sitemap.xml` still wins), and
+`llms.txt` is suppressed (route and `<link>`) — no discovery manifest on a
+hidden site. `RobotsTxtGenerator` deliberately stays permissive: a
+`Disallow: /` would stop crawlers from ever reading the noindex signals,
+leaving already-indexed URLs stuck ("Indexed, though blocked by robots.txt"
+in Search Console). The publishable `ServeGeneratedRobotsTxt` middleware
+intercepts `sitemap.xml` identically, independent of route order.
 
 ## robots.txt generation
 

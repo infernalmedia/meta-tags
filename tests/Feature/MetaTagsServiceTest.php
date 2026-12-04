@@ -269,6 +269,9 @@ class MetaTagsServiceTest extends TestCase
 
         config()->set('meta-tags.ai.llms_txt', '/tmp/llms.txt');
         $this->assertSame(url('llms.txt'), $this->metaTags->llmsTxtUrl());
+
+        config()->set('meta-tags.indexing.enabled', false);
+        $this->assertNull($this->metaTags->llmsTxtUrl());
     }
 
     public function test_organization_builds_full_type(): void

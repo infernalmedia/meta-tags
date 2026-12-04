@@ -9,14 +9,14 @@ class RobotsTxtGenerator
     /**
      * Build the robots.txt body. $baseUrl is the request's
      * scheme+host (multi-domain safe) — falls back to config('app.url').
+     *
+     * Deliberately permissive even when indexing is off: a Disallow here
+     * would stop crawlers from ever reading the noindex meta/header, so
+     * already-indexed URLs could never deindex (Google's documented
+     * behavior). Crawling must stay open for "Excluded by noindex" to work.
      */
     public function generate(?string $baseUrl = null): string
     {
-        // Kill switch: nothing should be crawled — no point listing sitemaps.
-        if (! config('meta-tags.indexing.enabled', false)) {
-            return "User-agent: *\nDisallow: /\n";
-        }
-
         $lines = [];
 
         foreach ((array) config('meta-tags.robots_txt.user_agents', []) as $agent => $rules) {

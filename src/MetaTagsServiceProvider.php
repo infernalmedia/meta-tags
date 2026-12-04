@@ -51,7 +51,7 @@ class MetaTagsServiceProvider extends PackageServiceProvider
                 ->name('meta-tags.sitemap');
         }
 
-        if (config('meta-tags.ai.llms_txt')) {
+        if (config('meta-tags.ai.llms_txt') && config('meta-tags.indexing.enabled', false)) {
             Route::get('llms.txt', LlmsTxtController::class)
                 ->name('meta-tags.llms-txt');
         }

@@ -123,10 +123,15 @@ class RobotsTxtTest extends TestCase
         $this->assertStringContainsString('Crawl-delay: 10', app(RobotsTxtGenerator::class)->generate('https://example.com'));
     }
 
-    public function test_indexing_kill_switch_collapses_robots_txt(): void
+    public function test_indexing_kill_switch_keeps_robots_txt_permissive(): void
     {
         config()->set('meta-tags.indexing.enabled', false);
 
-        $this->assertSame("User-agent: *\nDisallow: /\n", app(RobotsTxtGenerator::class)->generate('https://example.com'));
+        $robotsTxt = app(RobotsTxtGenerator::class)->generate('https://example.com');
+
+        // Crawling must stay open — a Disallow would hide the noindex signals
+        // and prevent deindexing (Search Console "Indexed, though blocked").
+        $this->assertStringNotContainsString("User-agent: *\nDisallow: /", $robotsTxt);
+        $this->assertStringContainsString('Sitemap: https://example.com/sitemap.xml', $robotsTxt);
     }
 }

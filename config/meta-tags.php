@@ -39,9 +39,11 @@ return [
     /*
      * Indexing is OFF unless explicitly enabled — set INDEXING_ENABLED=true
      * in the production .env. While off: <meta name="robots"> and
-     * X-Robots-Tag emit noindex_directives, the generated robots.txt
-     * collapses to "Disallow: /", and GET /sitemap.xml serves an empty
-     * urlset. The noindex prop cannot override it back on.
+     * X-Robots-Tag emit noindex_directives, GET /sitemap.xml serves an empty
+     * urlset, and llms.txt is suppressed. robots.txt stays permissive on
+     * purpose — a Disallow would hide the noindex signals and prevent Google
+     * from deindexing already-indexed URLs ("Indexed, though blocked").
+     * The noindex prop cannot override it back on.
      *
      * Set per-deployment (.env) — works where env names are unreliable, e.g.
      * staging sites running APP_ENV=production.
@@ -225,7 +227,8 @@ return [
             'tdm_policy' => null, // URL to a TDM policy file
         ],
         // Path to a llms.txt file: serves GET /llms.txt and emits
-        // <link rel="describedby">. null → off.
+        // <link rel="describedby">. null → off. Also suppressed when
+        // indexing.enabled is off (no discovery manifest on a hidden site).
         'llms_txt' => null,
     ],
 

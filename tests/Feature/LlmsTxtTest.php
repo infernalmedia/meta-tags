@@ -31,6 +31,15 @@ class LlmsTxtTest extends TestCase
         $this->get('/llms.txt')->assertNotFound();
     }
 
+    public function test_route_not_registered_when_indexing_disabled(): void
+    {
+        config()->set('meta-tags.ai.llms_txt', $this->file);
+        config()->set('meta-tags.indexing.enabled', false);
+        app()->register(MetaTagsServiceProvider::class, force: true);
+
+        $this->get('/llms.txt')->assertNotFound();
+    }
+
     public function test_route_serves_markdown_file(): void
     {
         config()->set('meta-tags.ai.llms_txt', $this->file);

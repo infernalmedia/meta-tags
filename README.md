@@ -136,10 +136,14 @@ that run `APP_ENV=production`. While off:
 
 - `<meta name="robots">` and `X-Robots-Tag` emit `robots.noindex_directives`
   everywhere (the `noindex` prop can't turn it back on),
-- the generated `robots.txt` collapses to `User-agent: *` / `Disallow: /`,
+- `robots.txt` stays **permissive** — a `Disallow` would hide the noindex
+  signals and prevent deindexing ("Indexed, though blocked by robots.txt"
+  in Search Console); AI-crawler rules and `Sitemap:` lines still apply,
 - `GET /sitemap.xml` serves an empty urlset — the route is only registered
   in this state, so it shadows the app's real sitemap (a static
   `public/sitemap.xml` still wins, as for `robots.txt`),
+- `GET /llms.txt` is not registered and `<link rel="describedby">` is
+  suppressed — no discovery manifest on a hidden site,
 - `ServeGeneratedRobotsTxt` intercepts `sitemap.xml` the same way, with no
   dependence on route order.
 

@@ -320,9 +320,15 @@ class MetaTags
 
     /**
      * Public URL of the served llms.txt (enables <link rel="describedby">).
+     * Suppressed under the indexing kill switch — a discovery manifest is
+     * contradictory when nothing should be discovered.
      */
     public function llmsTxtUrl(): ?string
     {
+        if (! $this->cfg('indexing.enabled', false)) {
+            return null;
+        }
+
         return $this->cfg('ai.llms_txt') ? url('llms.txt') : null;
     }
 
