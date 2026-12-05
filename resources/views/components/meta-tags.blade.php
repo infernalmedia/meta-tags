@@ -20,6 +20,11 @@
           content="{{ $content }}" />
 @endforeach
 
+@foreach ($meta->standardMetas($author) as $name => $content)
+    <meta name="{{ $name }}"
+          content="{{ $content }}" />
+@endforeach
+
 @foreach ($meta->hrefLangLinks($hreflang) as $locale => $url)
     <link rel="alternate"
           hreflang="{{ $locale }}"
@@ -59,6 +64,12 @@
 @if ($llmsTxt = $meta->llmsTxtUrl())
     <link rel="describedby"
           href="{{ $llmsTxt }}">
+@endif
+
+@if ($humansTxt = $meta->humansTxtUrl())
+    <link rel="author"
+          type="text/plain"
+          href="{{ $humansTxt }}">
 @endif
 
 @if ($fediverseCreator = $meta->fediverseCreator())

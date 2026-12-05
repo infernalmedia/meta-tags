@@ -111,6 +111,28 @@ php artisan vendor:publish --tag="meta-tags-llms"  # starter llms.txt
 `ai.meta.*` emits the vendor-backed controls: `Bingbot` `ai-training` /
 `ai-grounding` directives and TDMRep `tdm-reservation` / `tdm-policy`.
 
+### Site credits
+
+`meta.*` emits generic `<meta name>` credit tags — `author` (the one
+standard meta Google still reads), `generator` (the de-facto "made by"
+convention), `designer`, `DC.creator` and `DC.publisher`. Each env var
+(`META_AUTHOR`, …) falls back to the shared `META_CREDIT`, so one variable
+signs the whole site. The `author` component prop overrides `meta.author`
+per page — e.g. article authors.
+
+`humans_txt` points to a file served as `GET /humans.txt` (the humans.txt
+convention for team/agency credits) and emits `<link rel="author">`.
+Placeholders are resolved at serve time: `{author}`, `{generator}`,
+`{designer}`, `{dc_creator}`, `{dc_publisher}` (the `meta.*` values),
+`{app_name}`, `{app_url}`, `{agency_url}` / `{agency_domain}` / `{agency_email}` / `{linkedin_agency_url}` / `{fb_agency_url}` (`agency.*` config / `AGENCY_*` envs — `{agency_domain}` is the bare host of `agency.url`; `{agency_email}` renders `name@domain` as `name [at] domain`), `{twitter}` (`twitter.creator` — the TEAM section credits the builders), and `{modified}` (the file's own mtime —
+`Last update:` tracks edits automatically). Unlike `llms.txt` it stays
+live when indexing is off — it's for people who arrive, not for
+discovery:
+
+```bash
+php artisan vendor:publish --tag="meta-tags-humans"  # starter humans.txt
+```
+
 ### Stacks
 
 Snippets are pushed to Blade stacks via `@pushOnce`. `stacks.*` maps each

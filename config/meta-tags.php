@@ -62,6 +62,38 @@ return [
         'header' => true,
     ],
 
+    /*
+     * Site credits as generic <meta name="…"> tags; null → omitted.
+     * author is the only standard meta Google still reads (byline on
+     * editorial content; pair it with Article.author JSON-LD). generator
+     * is the de-facto "made by" convention (software semantics, repurposed
+     * — no stack disclosure since you control the value). designer and the
+     * Dublin Core pair are honorary signatures read by archival tools.
+     * The component's author prop overrides meta.author per page.
+     * Each key falls back to META_CREDIT — one variable when the same
+     * signature applies everywhere.
+     */
+    'meta' => [
+        'author' => env('META_AUTHOR', env('META_CREDIT')),
+        'generator' => env('META_GENERATOR', env('META_CREDIT')),
+        'designer' => env('META_DESIGNER', env('META_CREDIT')),
+        'dc_creator' => env('META_DC_CREATOR', env('META_CREDIT')),
+        'dc_publisher' => env('META_DC_PUBLISHER', env('META_CREDIT')),
+    ],
+
+    /*
+     * Agency identity — feeds the humans.txt tokens {agency_url},
+     * {agency_domain}, {agency_email}, {linkedin_agency_url} and
+     * {fb_agency_url}. email renders with " [at] " instead of "@"
+     * (harvester-obfuscation, matching humans.txt conventions).
+     */
+    'agency' => [
+        'url' => env('AGENCY_URL'),
+        'email' => env('AGENCY_EMAIL'),
+        'linkedin' => env('AGENCY_LINKEDIN_URL'),
+        'facebook' => env('AGENCY_FACEBOOK_URL'),
+    ],
+
     'verification' => [
         'google' => env('GOOGLE_SITE_VERIFICATION'),
         'facebook' => env('FACEBOOK_DOMAIN_VERIFICATION'),
@@ -248,4 +280,13 @@ return [
         'sitemaps' => null,
         'crawl_delay' => null,
     ],
+
+    /*
+     * Path to a humans.txt file: registers GET /humans.txt and emits
+     * <link rel="author"> — the humans.txt convention for crediting the
+     * team/agency behind the site. null → off. Not gated on
+     * indexing.enabled: it's a credit for people who arrive, not a
+     * discovery manifest.
+     */
+    'humans_txt' => null,
 ];

@@ -5,6 +5,7 @@ namespace Infernalmedia\MetaTags;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Infernalmedia\MetaTags\Console\Commands\UpgradeConfigCommand;
+use Infernalmedia\MetaTags\Http\Controllers\HumansTxtController;
 use Infernalmedia\MetaTags\Http\Controllers\LlmsTxtController;
 use Infernalmedia\MetaTags\Http\Controllers\RobotsTxtController;
 use Infernalmedia\MetaTags\Http\Controllers\SitemapController;
@@ -56,6 +57,11 @@ class MetaTagsServiceProvider extends PackageServiceProvider
                 ->name('meta-tags.llms-txt');
         }
 
+        if (config('meta-tags.humans_txt')) {
+            Route::get('humans.txt', HumansTxtController::class)
+                ->name('meta-tags.humans-txt');
+        }
+
         $this->publishes([
             __DIR__.'/../stubs/ServeGeneratedRobotsTxt.php.stub' => app_path('Http/Middleware/ServeGeneratedRobotsTxt.php'),
         ], 'meta-tags-middleware');
@@ -63,5 +69,9 @@ class MetaTagsServiceProvider extends PackageServiceProvider
         $this->publishes([
             __DIR__.'/../stubs/llms.txt.stub' => base_path('llms.txt'),
         ], 'meta-tags-llms');
+
+        $this->publishes([
+            __DIR__.'/../stubs/humans.txt.stub' => base_path('humans.txt'),
+        ], 'meta-tags-humans');
     }
 }

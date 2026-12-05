@@ -21,6 +21,7 @@ class MetaTags extends Component
         public readonly \Infernalmedia\MetaTags\MetaTags $meta,
         public ?string $title = null,
         public ?string $description = null,
+        public ?string $author = null,
         public string|array|null $image = null,
         public ?string $type = null,
         public string|bool|null $canonical = null,

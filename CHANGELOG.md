@@ -2,6 +2,20 @@
 
 All notable changes to `meta-tags` will be documented in this file.
 
+## 2.1.0 - unreleased
+
+### Added
+
+- Site credit metas (`meta.*`): `author` (the one standard meta Google
+  still reads, prop-overridable per page), `generator`, `designer`,
+  `DC.creator`, `DC.publisher` — each env falls back to the shared
+  `META_CREDIT` variable
+- `humans_txt`: `GET /humans.txt` route serving a configured file +
+  `<link rel="author">`; starter via `vendor:publish --tag=meta-tags-humans`.
+  `{author}`/`{generator}`/`{designer}`/`{dc_*}`/`{app_*}`/`{modified}`
+  placeholders resolve at serve time. Not gated on `indexing.enabled` —
+  a credit for people, not discovery
+
 ## 2.0.0 - 2026-12-04
 
 Full rewrite. Requires PHP 8.5+ and Laravel 13+. See MIGRATION.md.

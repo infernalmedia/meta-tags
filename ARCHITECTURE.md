@@ -27,14 +27,16 @@ MetaTags service (src/MetaTags.php, singleton)
   resolves each value: prop > config('meta-tags.*') > app config/route/URL
   public API: title, description, canonical, image, ogData, ogLocale(+Alternates),
   ogImage, twitterData, articleData, hrefLangLinks, robotsDirectives,
-  verifications, gtm(+EnvParameters), facebookPixelId, msClarityId, aiMetas,
-  llmsTxtUrl, fediverseCreator, extraMetas/Links, organization, webSite,
-  breadcrumbList, graph, toScript
+  verifications, standardMetas, gtm(+EnvParameters), facebookPixelId,
+  msClarityId, aiMetas, llmsTxtUrl, humansTxtUrl, fediverseCreator,
+  extraMetas/Links, organization, webSite, breadcrumbList, graph, toScript
         │
         ▼
 meta-tags::components.meta-tags (blade + partials/)
-  inline output: <title>, robots, description, verifications, canonical,
-    hreflang, og:*, twitter:*, article:*, AI metas, extra_metas/links
+  inline output: <title>, robots, description, verifications, credit metas
+    (author/generator/designer/DC.*), canonical, hreflang, og:*, twitter:*,
+    article:*, AI metas, link describedby (llms.txt), link author
+    (humans.txt), extra_metas/links
   @pushOnce(config('meta-tags.stacks.json_ld'))    → JSON-LD graph
   @pushOnce(config('meta-tags.stacks.gtm_script')) → GTM <script>
   @pushOnce(config('meta-tags.stacks.gtm_noscript'))→ GTM <noscript>

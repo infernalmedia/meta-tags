@@ -244,6 +244,23 @@ class MetaTags
     }
 
     /**
+     * Site credits: generic <meta name> tags (author, generator, designer,
+     * Dublin Core). The component's author prop overrides the config.
+     *
+     * @return array<string, string>
+     */
+    public function standardMetas(?string $author = null): array
+    {
+        return array_map($this->decode(...), array_filter([
+            'author' => $author ?? $this->cfg('meta.author'),
+            'generator' => $this->cfg('meta.generator'),
+            'designer' => $this->cfg('meta.designer'),
+            'DC.creator' => $this->cfg('meta.dc_creator'),
+            'DC.publisher' => $this->cfg('meta.dc_publisher'),
+        ]));
+    }
+
+    /**
      * @return array<string, string>
      */
     public function verifications(): array
@@ -330,6 +347,11 @@ class MetaTags
         }
 
         return $this->cfg('ai.llms_txt') ? url('llms.txt') : null;
+    }
+
+    public function humansTxtUrl(): ?string
+    {
+        return $this->cfg('humans_txt') ? url('humans.txt') : null;
     }
 
     public function fediverseCreator(): ?string

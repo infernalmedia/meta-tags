@@ -229,6 +229,39 @@ class MetaTagsServiceTest extends TestCase
         $this->assertSame(['google-site-verification' => 'g-token'], $this->metaTags->verifications());
     }
 
+    public function test_standard_metas_filtered_and_decoded(): void
+    {
+        config()->set('meta-tags.meta', [
+            'author' => 'Infernal M&eacute;dia',
+            'generator' => 'Infernal Média',
+            'designer' => null,
+            'dc_creator' => 'Infernal Média inc.',
+            'dc_publisher' => null,
+        ]);
+
+        $this->assertSame([
+            'author' => 'Infernal Média',
+            'generator' => 'Infernal Média',
+            'DC.creator' => 'Infernal Média inc.',
+        ], $this->metaTags->standardMetas());
+    }
+
+    public function test_standard_metas_author_prop_overrides_config(): void
+    {
+        config()->set('meta-tags.meta.author', 'Config Author');
+
+        $this->assertSame('Config Author', $this->metaTags->standardMetas()['author']);
+        $this->assertSame('Jane Doe', $this->metaTags->standardMetas('Jane Doe')['author']);
+    }
+
+    public function test_humans_txt_url_only_when_configured(): void
+    {
+        $this->assertNull($this->metaTags->humansTxtUrl());
+
+        config()->set('meta-tags.humans_txt', '/tmp/humans.txt');
+        $this->assertSame(url('humans.txt'), $this->metaTags->humansTxtUrl());
+    }
+
     public function test_gtm_off_when_no_id(): void
     {
         $this->assertNull($this->metaTags->gtm());

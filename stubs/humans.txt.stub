@@ -1,0 +1,13 @@
+/* TEAM */
+    Agence : {author}
+    Site web : {agency_url}
+    Contact : {agency_email}
+    Localisation : Québec, QC, Canada
+    LinkedIn : {linkedin_agency_url}
+    Facebook :  {fb_agency_url}
+    GitHub : https://github.com/infernalmedia
+
+/* SITE */
+    Dernière mise à jour : {modified}
+    Langue : Français, English
+

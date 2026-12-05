@@ -44,6 +44,47 @@ class ComponentRenderTest extends TestCase
         $this->assertStringContainsString('<title>Mon Site</title>', $this->render());
     }
 
+    public function test_renders_credit_metas(): void
+    {
+        config()->set('meta-tags.meta', [
+            'author' => 'Infernal Média',
+            'generator' => 'Infernal Média',
+            'designer' => null,
+            'dc_creator' => 'Infernal Média inc.',
+            'dc_publisher' => null,
+        ]);
+
+        $html = $this->render();
+
+        $this->assertStringContainsString('<meta name="author"', $html);
+        $this->assertStringContainsString('content="Infernal Média"', $html);
+        $this->assertStringContainsString('<meta name="generator"', $html);
+        $this->assertStringContainsString('<meta name="DC.creator"', $html);
+        $this->assertStringNotContainsString('name="designer"', $html);
+        $this->assertStringNotContainsString('name="DC.publisher"', $html);
+    }
+
+    public function test_author_prop_overrides_config(): void
+    {
+        config()->set('meta-tags.meta.author', 'Config Author');
+
+        $html = $this->render('<x-infernal-meta-tags author="Jane Doe" />');
+
+        $this->assertStringContainsString('content="Jane Doe"', $html);
+        $this->assertStringNotContainsString('Config Author', $html);
+    }
+
+    public function test_renders_humans_txt_link_when_configured(): void
+    {
+        config()->set('meta-tags.humans_txt', '/tmp/humans.txt');
+
+        $html = $this->render();
+
+        $this->assertStringContainsString('rel="author"', $html);
+        $this->assertStringContainsString('type="text/plain"', $html);
+        $this->assertStringContainsString('humans.txt', $html);
+    }
+
     public function test_renders_formatted_title_prop(): void
     {
         config()->set('app.name', 'Mon Site');
