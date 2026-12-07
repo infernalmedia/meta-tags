@@ -31,10 +31,13 @@ CI (`.github/workflows/`) runs PHPStan (phpstan.yml) and the test suite
   pushes via `@pushOnce` into stacks named by `stacks.*` config.
 - `src/Support/RobotsTxtGenerator.php` — builds the robots.txt body from
   `robots_txt.*` + `ai.crawlers` config (host-aware via the request URL).
-- `src/Http/Controllers/{RobotsTxtController,LlmsTxtController}.php` —
+- `src/Http/Controllers/{RobotsTxtController,LlmsTxtController,HumansTxtController}.php` —
   config-gated routes registered in the provider.
 - `src/Http/Middleware/EmitRobotsTagHeaders.php` — optional `X-Robots-Tag`.
-- `stubs/` — publishable `ServeGeneratedRobotsTxt` middleware and `llms.txt`.
+- `stubs/` — publishable `ServeGeneratedRobotsTxt` middleware, `llms.txt` and
+  `humans.txt` starters.
+- `resources/boost/skills/meta-tags/` — Laravel Boost skill, auto-discovered
+  by Boost in host apps (must ship in the dist — do not export-ignore).
 - `src/Console/Commands/UpgradeConfigCommand.php` — `meta-tags:upgrade`
   (v1→v2 config rewrite, `--dry-run`, idempotent).
 - `config/meta-tags.php` — snake_case keys, `null` = not emitted.

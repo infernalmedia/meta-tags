@@ -12,9 +12,14 @@ All notable changes to `meta-tags` will be documented in this file.
   `META_CREDIT` variable
 - `humans_txt`: `GET /humans.txt` route serving a configured file +
   `<link rel="author">`; starter via `vendor:publish --tag=meta-tags-humans`.
-  `{author}`/`{generator}`/`{designer}`/`{dc_*}`/`{app_*}`/`{modified}`
-  placeholders resolve at serve time. Not gated on `indexing.enabled` —
-  a credit for people, not discovery
+  `{author}`/`{generator}`/`{designer}`/`{dc_*}`/`{app_*}`/`{twitter}`/
+  `{agency_*}`/`{modified}` placeholders resolve at serve time. Not gated on
+  `indexing.enabled` — a credit for people, not discovery
+- `agency.*` config (`url`, `email`, `linkedin`, `facebook`) feeding the
+  humans.txt tokens; `{agency_email}` renders `@` as ` [at] ` and
+  `{agency_domain}` derives the bare host from `agency.url`
+- Laravel Boost skill at `resources/boost/skills/meta-tags` — auto-discovered
+  by Boost when the package is a direct dependency of the host app
 
 ## 2.0.0 - 2026-12-04
 
