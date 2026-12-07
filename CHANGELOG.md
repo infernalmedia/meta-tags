@@ -2,7 +2,7 @@
 
 All notable changes to `meta-tags` will be documented in this file.
 
-## 2.1.0 - unreleased
+## 2.1.0 - 2026-12-07
 
 ### Added
 
