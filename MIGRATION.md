@@ -1,8 +1,9 @@
 # Migrating from v1 to v2
 
 v2 is a rewrite: PHP 8.5+, Laravel 13+, a `MetaTags` service behind the
-component, snake_case config keys, generated `robots.txt`/`llms.txt`, and AI
-crawler policies.
+component, snake_case config keys, generated `robots.txt`, and AI
+crawler policies. (The `llms.txt` endpoint shipped in 2.0 was removed in
+2.2 — no major engine consumes it.)
 
 ## Automated config migration
 
@@ -22,7 +23,7 @@ touch your blade views — see prop renames below.
 
 | v1 key | v2 key | Notes |
 | --- | --- | --- |
-| `show_website_to_robots` | `indexing.enabled` | `false` → noindex meta+header, empty `/sitemap.xml`, `llms.txt` suppressed; `robots.txt` stays permissive so crawlers can read noindex and deindex. The `SHOW_WEBSITE_TO_ROBOTS` env var still works as fallback when `INDEXING_ENABLED` is unset, and the implicit `false` default is preserved — indexing stays opt-in |
+| `show_website_to_robots` | `indexing.enabled` | `false` → noindex meta+header, empty `/sitemap.xml`; `robots.txt` stays permissive so crawlers can read noindex and deindex. The `SHOW_WEBSITE_TO_ROBOTS` env var still works as fallback when `INDEXING_ENABLED` is unset, and the implicit `false` default is preserved — indexing stays opt-in |
 | `enable_facebook_tracking` | *(gates)* | `false` → `verification.facebook` and pixel stay `null` |
 | `enable_google_tag_tracking` | *(gates)* | `false` → `tracking.gtm` stays `null` |
 | `googleSiteVerification` | `verification.google` | `env('GOOGLE_SITE_VERIFICATION', <old>)` |
@@ -82,8 +83,6 @@ New props: `type`, `canonical`, `updated-at`, `article`, `hreflang`, `noindex`,
   policies and `Sitemap:` lines; optional publishable middleware
   `ServeGeneratedRobotsTxt` (`vendor:publish --tag=meta-tags-middleware`) for
   the infernal-app pattern.
-- Optional `GET /llms.txt` (`ai.llms_txt`) + `<link rel="describedby">`;
-  starter file via `vendor:publish --tag=meta-tags-llms`.
 - AI metas: `Bingbot` (`ai-training`/`ai-grounding`) and TDMRep
   (`tdm-reservation`/`tdm-policy`).
 - `X-Robots-Tag` middleware (`EmitRobotsTagHeaders`),

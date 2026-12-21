@@ -4,7 +4,7 @@ Laravel package (PHP 8.5+, Laravel 13+) that emits everything a page `<head>`
 needs: SEO/Open Graph/Twitter meta tags, canonical + hreflang links, site
 verifications, a schema.org JSON-LD graph, tracking snippets (GTM, Facebook
 Pixel, MS Clarity), plus a generated `robots.txt` with AI crawler policies
-and an optional `llms.txt` endpoint.
+and IndexNow URL submission.
 
 Built on `spatie/laravel-package-tools`: `MetaTagsServiceProvider` registers
 config, views (`meta-tags::`), the component under the `infernal` prefix
@@ -28,15 +28,16 @@ MetaTags service (src/MetaTags.php, singleton)
   public API: title, description, canonical, image, ogData, ogLocale(+Alternates),
   ogImage, twitterData, articleData, hrefLangLinks, robotsDirectives,
   verifications, standardMetas, gtm(+EnvParameters), facebookPixelId,
-  msClarityId, aiMetas, llmsTxtUrl, humansTxtUrl, fediverseCreator,
-  extraMetas/Links, organization, webSite, breadcrumbList, graph, toScript
+  msClarityId, aiMetas, humansTxtUrl, fediverseCreator, extraMetas/Links,
+  organization(+Ref), webSite(+Ref), breadcrumbList, page/article schema
+  builders (webPage/aboutPage/contactPage/collectionPage/service/
+  softwareApplication/article/blogPosting), graph, toScript
         │
         ▼
 meta-tags::components.meta-tags (blade + partials/)
   inline output: <title>, robots, description, verifications, credit metas
     (author/generator/designer/DC.*), canonical, hreflang, og:*, twitter:*,
-    article:*, AI metas, link describedby (llms.txt), link author
-    (humans.txt), extra_metas/links
+    article:*, AI metas, link author (humans.txt), extra_metas/links
   @pushOnce(config('meta-tags.stacks.json_ld'))    → JSON-LD graph
   @pushOnce(config('meta-tags.stacks.gtm_script')) → GTM <script>
   @pushOnce(config('meta-tags.stacks.gtm_noscript'))→ GTM <noscript>
@@ -70,17 +71,27 @@ The package assumes the consuming app provides:
 
 `graph()` (spatie/schema-org v5) renders one JSON-LD `<script>` containing:
 
-- `Organization` — config-driven name/legalName/alternateName/email/phone/
-  url/sameAs/areaServed/slogan (`__()` translated), logo `ImageObject`,
-  `PostalAddress`, `ContactPoint` with `OpeningHoursSpecification`;
-  dropped entirely when `organization.enabled` is false
-- `WebSite` — name, description, url, sameAs, `inLanguage` (app locale);
-  gated by `website.enabled`
+- `Organization` — config-driven name/legalName/alternateName/foundingDate/
+  knowsLanguage/founder/email/phone/url/sameAs/areaServed/slogan (`__()`
+  translated), logo `ImageObject`, `PostalAddress`, `ContactPoint` with
+  `OpeningHoursSpecification`; stable `@id` (`organization.id`,
+  `{app.url}#organization` by default); dropped entirely when
+  `organization.enabled` is false
+- `WebSite` — name, description, url, sameAs, `inLanguage` (app locale),
+  `publisher` → Organization `@id`; stable `@id` (`website.id`,
+  `{app.url}#website`); gated by `website.enabled`
 - `BreadcrumbList` — prop `BreadcrumbList` instance wins; else position 1 =
   app home, position 2+ = prop array entries, or the current page (skipped
   on the home route)
-- any `Type`s passed via the `schemas` prop or `graph($schemas)` — host apps
-  reuse `organization()` inside their own `blogPosting`/`jobPosting` nodes
+- any `Type`s passed via the `schemas` prop or `graph($schemas)` —
+  `organizationRef()`/`webSiteRef()` return `['@id' => …]` so custom nodes
+  link the shared entities instead of duplicating them
+- page/article builders — `webPage()`/`aboutPage()`/`contactPage()`/
+  `collectionPage()` (`@id`,`url`,`name`,`inLanguage`,`isPartOf`→WebSite,
+  `about`→Organization), `service()` and `softwareApplication()`
+  (`provider`→Organization; `'software'`/`'web'`/`'mobile'` variants),
+  `article()`/`blogPosting()` (`publisher`→Organization, `mainEntityOfPage`,
+  `inLanguage`). Each takes `$props` merged over the defaults
 
 ## Indexing kill switch
 
@@ -89,9 +100,8 @@ opt-in) short-circuits every indexing surface when `false`:
 `robotsDirectives()` returns `noindex_directives` unconditionally (meta tag
 and `X-Robots-Tag` — the `noindex` prop cannot re-enable), a
 `GET /sitemap.xml` route serving an empty urlset is registered (shadowing
-the app's sitemap route; a static `public/sitemap.xml` still wins), and
-`llms.txt` is suppressed (route and `<link>`) — no discovery manifest on a
-hidden site. `RobotsTxtGenerator` deliberately stays permissive: a
+the app's sitemap route; a static `public/sitemap.xml` still wins).
+`RobotsTxtGenerator` deliberately stays permissive: a
 `Disallow: /` would stop crawlers from ever reading the noindex signals,
 leaving already-indexed URLs stuck ("Indexed, though blocked by robots.txt"
 in Search Console). The publishable `ServeGeneratedRobotsTxt` middleware
@@ -104,7 +114,10 @@ intercepts `sitemap.xml` identically, independent of route order.
 1. `robots_txt.user_agents` — per-agent `Allow:`/`Disallow:` blocks
 2. `ai.crawlers` map — `allow`/`disallow`/`null` per agent; the shipped
    preset blocks training crawlers and allows search/user-triggered ones,
-   plus the shared `__usage_ai-training` token (`ai.usage_ai_training`)
+   plus the shared `__usage_ai-training` token (`ai.usage_ai_training`).
+   Named AI groups inherit the `*` block's `Allow`/`Disallow` paths — under
+   RFC 9309 a named group doesn't fall back to `*`, so without this the
+   allowed bots could crawl paths the `*` block excludes
 3. `Sitemap:` lines — `robots_txt.sitemaps`: `null` → `{request
    host}/sitemap.xml`, `[]` → none, or an explicit list (relative entries
    resolved against the request scheme+host → multi-domain/tenant safe)
@@ -113,6 +126,16 @@ intercepts `sitemap.xml` identically, independent of route order.
 Served three ways: auto-registered `GET /robots.txt` route
 (`robots_txt.enabled`), publishable `ServeGeneratedRobotsTxt` middleware
 (`vendor:publish --tag=meta-tags-middleware`), or directly via the generator.
+
+## IndexNow
+
+`indexnow.key` (`INDEXNOW_KEY`) registers `GET /{key}.txt` serving the key
+back as plain text — the verification file IndexNow requires on the
+submitting host. `meta-tags:index-now {urls?*}` POSTs a JSON payload
+(host, key, keyLocation, urlList) to `indexnow.endpoint` (default
+`api.indexnow.org`); with no arguments it submits the `indexnow.urls`
+config list, and fails when neither provides URLs. `indexnow.host`
+defaults to the host of `app.url`.
 
 ## Known constraints
 

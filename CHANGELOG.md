@@ -2,6 +2,42 @@
 
 All notable changes to `meta-tags` will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- Stable `@id`s on `Organization` (`organization.id`, default
+  `{app.url}#organization`) and `WebSite` (`website.id`, `{app.url}#website`),
+  plus `organizationRef()`/`webSiteRef()` returning `['@id' => …]` — custom
+  schema nodes now link the shared entities instead of duplicating them
+- Organization fields: `founding_date`, `knows_language`, `founder`
+  (Person node); `WebSite` gains `publisher` → Organization `@id`
+- Page-level schema builders, each pre-wired into the graph and accepting
+  a `$props` array merged over the defaults: `webPage()`/`aboutPage()`/
+  `contactPage()`/`collectionPage()` (`@id`,`url`,`name`,`inLanguage`,
+  `isPartOf` → WebSite, `about` → Organization), `service()` and
+  `softwareApplication($props, 'software'|'web'|'mobile')` (`provider` →
+  Organization — covers product pages: apps, SaaS, widgets),
+  `article()`/`blogPosting()` (`publisher`, `mainEntityOfPage`,
+  `inLanguage`)
+- IndexNow: `indexnow.key` (`INDEXNOW_KEY`) serves the verification file at
+  `GET /{key}.txt`; `meta-tags:index-now {urls?*}` submits URLs to
+  `indexnow.endpoint` (default `api.indexnow.org`), falling back to the
+  `indexnow.urls` config list
+
+### Changed
+
+- `robots.txt`: named AI crawler groups now inherit the `*` block's
+  `Allow`/`Disallow` paths (RFC 9309 — a named group doesn't fall back to
+  `*`), so global exclusions keep applying to every bot
+- `ai.crawlers` preset: removed retired tokens (`FacebookBot`, `cohere-*`),
+  aligned with the crawler lists vendors actually publish
+
+### Removed
+
+- `llms.txt` endpoint (`ai.llms_txt`, `GET /llms.txt`,
+  `<link rel="describedby">`, publishable stub) — no major engine fetches it
+
 ## 2.1.0 - 2026-12-07
 
 ### Added

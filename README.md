@@ -10,7 +10,7 @@ Open Graph and Twitter Card meta tags, canonical and hreflang links, site
 verifications, a schema.org JSON-LD graph (Organization, WebSite,
 BreadcrumbList + your own types), analytics snippets (GTM, Facebook Pixel,
 Microsoft Clarity), and — optionally — a generated `robots.txt` with AI
-crawler policies and a `llms.txt` endpoint.
+crawler policies and IndexNow submission.
 
 Requires PHP 8.5+ and Laravel 13+. Upgrading from v1? See [MIGRATION.md](MIGRATION.md).
 
@@ -69,13 +69,35 @@ use Spatie\SchemaOrg\Schema;
 
 Route::get('/blog/{post}', function (MetaTags $meta) {
     $graph = $meta->graph(
-        Schema::blogPosting()->headline('…')->author($meta->organization()),
+        $meta->blogPosting(['headline' => '…', 'author' => Schema::person()->name('Jane')]),
         breadcrumb: [['name' => 'Blog', 'url' => '/blog']],
     );
 
     return view('post', ['schema' => $graph->toScript()]);
 });
 ```
+
+### Schema builders
+
+Beyond `organization()`, `webSite()` and `breadcrumbList()`, the service
+ships builders for the common page-level types — each pre-wired into the
+graph via stable `@id`s, so `publisher`/`provider`/`isPartOf` reference the
+entity instead of duplicating it:
+
+- `webPage()` / `aboutPage()` / `contactPage()` / `collectionPage()` —
+  `@id`+`url` = current URL, `name`, `inLanguage`, `isPartOf` → WebSite,
+  `about` → Organization
+- `service()` — `provider` → Organization
+- `softwareApplication($props, 'software'|'web'|'mobile')` —
+  `SoftwareApplication`/`WebApplication`/`MobileApplication`, `provider` →
+  Organization (product pages: apps, SaaS, widgets)
+- `article()` / `blogPosting()` — `publisher` → Organization,
+  `mainEntityOfPage` and `inLanguage` prefilled
+
+Every builder takes a `$props` array merged over the defaults (spatie
+`setProperty` semantics, `snake_case` or `camelCase` keys). For custom
+nodes, `organizationRef()` / `webSiteRef()` return `['@id' => …]` arrays
+to link your own types to the shared entities.
 
 ### robots.txt
 
@@ -86,7 +108,10 @@ static `public/robots.txt`). The generated file contains:
 - AI crawler policies from `ai.crawlers` — default preset blocks training
   crawlers (`GPTBot`, `ClaudeBot`, `CCBot`, `Bytespider`, `Google-Extended`, …)
   while allowing search/user-triggered agents (`OAI-SearchBot`,
-  `PerplexityBot`, …). Every entry accepts `allow`/`disallow`/`null`,
+  `PerplexityBot`, …). Every entry accepts `allow`/`disallow`/`null`.
+  Named AI groups inherit the `*` block's `Allow`/`Disallow` paths (RFC
+  9309: a named group doesn't fall back to `*`), so your site's global
+  exclusions keep applying to every bot,
 - the shared `__usage_ai-training` token,
 - `Sitemap:` lines (defaults to `{request host}/sitemap.xml` — multi-domain
   safe).
@@ -97,14 +122,21 @@ Prefer a middleware (e.g. to intercept other paths too)? Publish ours:
 php artisan vendor:publish --tag="meta-tags-middleware"  # app/Http/Middleware/ServeGeneratedRobotsTxt.php
 ```
 
-### llms.txt
+### IndexNow
 
-Set `ai.llms_txt` to a file path to serve `GET /llms.txt` and emit
-`<link rel="describedby">`:
+[IndexNow](https://www.indexnow.org/) pings Bing (and Copilot's grounding
+index) when content changes so citations stay fresh. Set `indexnow.key`
+(`INDEXNOW_KEY` env — any filename-safe token): the package serves the
+required verification file at `GET /{key}.txt`. Submit URLs on deploy or
+publish:
 
 ```bash
-php artisan vendor:publish --tag="meta-tags-llms"  # starter llms.txt
+php artisan meta-tags:index-now https://example.com/new-page
+php artisan meta-tags:index-now   # submits the indexnow.urls default list
 ```
+
+`indexnow.host` defaults to the host of `app.url`; `indexnow.endpoint`
+points at `api.indexnow.org`.
 
 ### AI page-level controls
 
@@ -125,9 +157,8 @@ convention for team/agency credits) and emits `<link rel="author">`.
 Placeholders are resolved at serve time: `{author}`, `{generator}`,
 `{designer}`, `{dc_creator}`, `{dc_publisher}` (the `meta.*` values),
 `{app_name}`, `{app_url}`, `{agency_url}` / `{agency_domain}` / `{agency_email}` / `{linkedin_agency_url}` / `{fb_agency_url}` (`agency.*` config / `AGENCY_*` envs — `{agency_domain}` is the bare host of `agency.url`; `{agency_email}` renders `name@domain` as `name [at] domain`), `{twitter}` (`twitter.creator` — the TEAM section credits the builders), and `{modified}` (the file's own mtime —
-`Last update:` tracks edits automatically). Unlike `llms.txt` it stays
-live when indexing is off — it's for people who arrive, not for
-discovery:
+`Last update:` tracks edits automatically). It stays live when indexing is
+off — it's for people who arrive, not for discovery:
 
 ```bash
 php artisan vendor:publish --tag="meta-tags-humans"  # starter humans.txt
@@ -165,8 +196,6 @@ that run `APP_ENV=production`. While off:
 - `GET /sitemap.xml` serves an empty urlset — the route is only registered
   in this state, so it shadows the app's real sitemap (a static
   `public/sitemap.xml` still wins, as for `robots.txt`),
-- `GET /llms.txt` is not registered and `<link rel="describedby">` is
-  suppressed — no discovery manifest on a hidden site,
 - `ServeGeneratedRobotsTxt` intercepts `sitemap.xml` the same way, with no
   dependence on route order.
 
