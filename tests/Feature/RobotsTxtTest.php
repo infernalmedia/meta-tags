@@ -65,6 +65,21 @@ class RobotsTxtTest extends TestCase
         $this->assertStringNotContainsString("User-agent: GPTBot\nDisallow: /\nAllow", $content);
     }
 
+    public function test_usage_token_group_inherits_star_rules_when_allowed(): void
+    {
+        config()->set('meta-tags.ai.usage_ai_training', 'allow');
+        config()->set('meta-tags.robots_txt.user_agents', [
+            '*' => ['disallow' => ['/demo/*'], 'allow' => []],
+        ]);
+
+        $content = app(RobotsTxtGenerator::class)->generate('https://example.com');
+
+        $this->assertStringContainsString(
+            "User-agent: __usage_ai-training\nDisallow: /demo/*\nAllow: /",
+            $content
+        );
+    }
+
     public function test_crawler_policy_is_overridable(): void
     {
         config()->set('meta-tags.ai.crawlers.GPTBot', 'allow');

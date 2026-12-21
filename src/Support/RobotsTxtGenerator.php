@@ -67,9 +67,16 @@ class RobotsTxtGenerator
 
             $usage = config('meta-tags.ai.usage_ai_training');
 
-            if (in_array($usage, ['allow', 'disallow'], true)) {
-                $directive = $usage === 'disallow' ? 'Disallow' : 'Allow';
-                $lines[] = "User-agent: __usage_ai-training\n{$directive}: /";
+            if ($usage === 'disallow') {
+                $lines[] = "User-agent: __usage_ai-training\nDisallow: /";
+            } elseif ($usage === 'allow') {
+                $block = array_merge(
+                    ['User-agent: __usage_ai-training'],
+                    array_map(fn ($path) => "Allow: {$path}", $starAllow),
+                    array_map(fn ($path) => "Disallow: {$path}", $starDisallow),
+                    ['Allow: /'],
+                );
+                $lines[] = implode("\n", $block);
             }
         }
 
