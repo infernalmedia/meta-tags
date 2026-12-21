@@ -14,6 +14,7 @@ use Spatie\SchemaOrg\BreadcrumbList;
 use Spatie\SchemaOrg\CollectionPage;
 use Spatie\SchemaOrg\ContactPage;
 use Spatie\SchemaOrg\ContactPoint;
+use Spatie\SchemaOrg\FAQPage;
 use Spatie\SchemaOrg\Graph;
 use Spatie\SchemaOrg\ImageObject;
 use Spatie\SchemaOrg\ListItem;
@@ -535,6 +536,27 @@ class MetaTags
     public function collectionPage(array $props = []): CollectionPage
     {
         return $this->pageNode(Schema::collectionPage(), $props);
+    }
+
+    /**
+     * FAQPage node — each `[question, answer]` pair becomes a nested
+     * Question node with an Answer in mainEntity. Value for AI
+     * citability and entity clarity; Google restricts FAQ rich
+     * results to government and health sites since 2023.
+     *
+     * @param  array<int, array{question: string, answer: string}>  $questions
+     * @param  array<string, mixed>  $props
+     */
+    public function faqPage(array $questions = [], array $props = []): FAQPage
+    {
+        return $this->pageNode(Schema::fAQPage(), array_merge([
+            'mainEntity' => array_map(
+                fn (array $item) => Schema::question()
+                    ->name($this->decode($item['question']))
+                    ->acceptedAnswer(Schema::answer()->text($this->decode($item['answer']))),
+                $questions
+            ),
+        ], $props));
     }
 
     /**

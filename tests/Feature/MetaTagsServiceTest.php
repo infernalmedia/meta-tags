@@ -479,6 +479,29 @@ class MetaTagsServiceTest extends TestCase
         $this->assertSame('MobileApplication', $this->metaTags->softwareApplication([], 'mobile')->getType());
     }
 
+    public function test_faq_page_builder_maps_questions_to_main_entity(): void
+    {
+        config()->set('app.url', 'https://example.com');
+        app()->setLocale('fr');
+
+        $faq = $this->metaTags->faqPage([
+            ['question' => 'Combien de temps pour activer Alfred ?', 'answer' => 'Deux semaines.'],
+            ['question' => 'Est-ce compatible avec mon CRM ?', 'answer' => 'Oui, Activix.'],
+        ]);
+
+        $this->assertSame('FAQPage', $faq->getType());
+        $this->assertSame('fr', $faq->getProperty('inLanguage'));
+        $this->assertSame(['@id' => 'https://example.com#website'], $faq->getProperty('isPartOf'));
+        $this->assertSame(['@id' => 'https://example.com#organization'], $faq->getProperty('about'));
+
+        $questions = $faq->getProperty('mainEntity');
+        $this->assertCount(2, $questions);
+        $this->assertSame('Question', $questions[0]->getType());
+        $this->assertSame('Combien de temps pour activer Alfred ?', $questions[0]->getProperty('name'));
+        $this->assertSame('Answer', $questions[0]->getProperty('acceptedAnswer')->getType());
+        $this->assertSame('Deux semaines.', $questions[0]->getProperty('acceptedAnswer')->getProperty('text'));
+    }
+
     public function test_article_builders_default_publisher_and_page(): void
     {
         config()->set('app.url', 'https://example.com');

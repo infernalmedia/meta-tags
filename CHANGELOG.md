@@ -2,6 +2,16 @@
 
 All notable changes to `meta-tags` will be documented in this file.
 
+## 2.4.0 - 2026-12-21
+
+### Added
+
+- `faqPage($questions, $props)` page builder — `[question => …, answer => …]`
+  pairs become nested `Question`/`Answer` nodes in `mainEntity`, pre-wired
+  to the WebSite and Organization `@id`s like the other page types. Value
+  is AI citability and entity clarity; Google restricts FAQ rich results
+  to government and health sites since 2023.
+
 ## 2.3.0 - 2026-12-21
 
 ### Added

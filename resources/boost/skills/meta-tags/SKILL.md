@@ -1,6 +1,6 @@
 ---
 name: meta-tags
-description: "Use when working on <head> output in a Laravel app using infernalmedia/meta-tags: the <x-meta-tags>/<x-infernal-meta-tags> Blade components, SEO/OG/Twitter/article meta tags, canonical and hreflang links, site verifications, the schema.org JSON-LD graph (organization/webSite plus page-type builders: webPage/aboutPage/contactPage/collectionPage/service/softwareApplication/article/blogPosting), tracking snippets (GTM, Facebook Pixel, MS Clarity), the indexing.enabled kill switch (INDEXING_ENABLED / SHOW_WEBSITE_TO_ROBOTS env), generated robots.txt with ai.crawlers policies, IndexNow submission (meta-tags:index-now + INDEXNOW_KEY), the humans.txt endpoint, credit metas (author/generator/designer/DC.*), the meta-tags:upgrade command, or anything config/meta-tags.php. Do not use for generic HTML meta work in apps without this package."
+description: "Use when working on <head> output in a Laravel app using infernalmedia/meta-tags: the <x-meta-tags>/<x-infernal-meta-tags> Blade components, SEO/OG/Twitter/article meta tags, canonical and hreflang links, site verifications, the schema.org JSON-LD graph (organization/webSite plus page-type builders: webPage/aboutPage/contactPage/collectionPage/service/softwareApplication/article/blogPosting/faqPage), tracking snippets (GTM, Facebook Pixel, MS Clarity), the indexing.enabled kill switch (INDEXING_ENABLED / SHOW_WEBSITE_TO_ROBOTS env), generated robots.txt with ai.crawlers policies, IndexNow submission (meta-tags:index-now + INDEXNOW_KEY), the humans.txt endpoint, credit metas (author/generator/designer/DC.*), the meta-tags:upgrade command, or anything config/meta-tags.php. Do not use for generic HTML meta work in apps without this package."
 license: MIT
 metadata:
     author: infernalmedia
@@ -25,7 +25,7 @@ metadata:
 
 Use `<x-infernal-meta-tags>` if `component.alias` is `null` (app has its own `MetaTags` component). Other props: `canonical`, `updated-at`, `hreflang`, `author`, `noindex`, `schemas` (spatie/schema-org `Type`s appended to the graph).
 
-Controllers can drive the same logic through `MetaTags::` (facade) or `app(MetaTags::class)`: `organization()`, `webSite()`, `breadcrumbList()`, `graph()`, `toScript()`, plus page-type builders `webPage()`/`aboutPage()`/`contactPage()`/`collectionPage()`, `service()`, `softwareApplication($props, 'software'|'web'|'mobile')` (product pages), `article()`/`blogPosting()`. Builders pre-fill `publisher`/`provider`/`isPartOf`/`about` with `organizationRef()`/`webSiteRef()` `['@id' => …]` links — pass `$props` to override.
+Controllers can drive the same logic through `MetaTags::` (facade) or `app(MetaTags::class)`: `organization()`, `webSite()`, `breadcrumbList()`, `graph()`, `toScript()`, plus page-type builders `webPage()`/`aboutPage()`/`contactPage()`/`collectionPage()`, `service()`, `softwareApplication($props, 'software'|'web'|'mobile')` (product pages), `article()`/`blogPosting()`, `faqPage($questions, $props)` (FAQ sections — `[question, answer]` pairs become `mainEntity` Question/Answer nodes; AI citability, not Google rich results). Builders pre-fill `publisher`/`provider`/`isPartOf`/`about` with `organizationRef()`/`webSiteRef()` `['@id' => …]` links — pass `$props` to override.
 
 ## Config essentials
 

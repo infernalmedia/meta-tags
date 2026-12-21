@@ -93,6 +93,9 @@ entity instead of duplicating it:
   Organization (product pages: apps, SaaS, widgets)
 - `article()` / `blogPosting()` — `publisher` → Organization,
   `mainEntityOfPage` and `inLanguage` prefilled
+- `faqPage($questions, $props)` — `[question => …, answer => …]` pairs
+  become nested `Question`/`Answer` nodes in `mainEntity` (AI citability;
+  Google limits FAQ rich results to government and health sites)
 
 Every builder takes a `$props` array merged over the defaults (spatie
 `setProperty` semantics, `snake_case` or `camelCase` keys). For custom
