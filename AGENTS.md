@@ -46,6 +46,9 @@ CI (`.github/workflows/`) runs PHPStan (phpstan.yml) and the test suite
 - `src/Console/Commands/IndexNowCommand.php` — `meta-tags:index-now`
   (URL submission to Bing/IndexNow).
 - `config/meta-tags.php` — snake_case keys, `null` = not emitted.
+- `docs/` — `v2-spec.md` (v2 design), `veille-v2.md` (AI-search watch),
+  `research.md` (Dec 2026 primary-source report behind the AI crawler
+  policies and schema builders).
 
 ## Gotchas
 
