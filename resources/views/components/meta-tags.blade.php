@@ -61,11 +61,6 @@
           content="{{ $aiMeta['content'] }}">
 @endforeach
 
-@if ($llmsTxt = $meta->llmsTxtUrl())
-    <link rel="describedby"
-          href="{{ $llmsTxt }}">
-@endif
-
 @if ($humansTxt = $meta->humansTxtUrl())
     <link rel="author"
           type="text/plain"

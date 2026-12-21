@@ -296,17 +296,6 @@ class MetaTagsServiceTest extends TestCase
         ], $this->metaTags->aiMetas());
     }
 
-    public function test_llms_txt_url_only_when_configured(): void
-    {
-        $this->assertNull($this->metaTags->llmsTxtUrl());
-
-        config()->set('meta-tags.ai.llms_txt', '/tmp/llms.txt');
-        $this->assertSame(url('llms.txt'), $this->metaTags->llmsTxtUrl());
-
-        config()->set('meta-tags.indexing.enabled', false);
-        $this->assertNull($this->metaTags->llmsTxtUrl());
-    }
-
     public function test_organization_builds_full_type(): void
     {
         config()->set('app.name', 'Infernal');

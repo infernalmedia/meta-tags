@@ -229,13 +229,6 @@ class ComponentRenderTest extends TestCase
         $this->assertStringContainsString('name="tdm-reservation"', $html);
     }
 
-    public function test_renders_llms_describedby_link(): void
-    {
-        config()->set('meta-tags.ai.llms_txt', '/tmp/llms.txt');
-
-        $this->assertStringContainsString('rel="describedby"', $this->render());
-    }
-
     public function test_renders_fediverse_creator(): void
     {
         config()->set('meta-tags.social.fediverse_creator', '@a@b.c');
