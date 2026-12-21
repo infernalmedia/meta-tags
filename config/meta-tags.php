@@ -241,6 +241,7 @@ return [
             'PerplexityBot' => 'allow',
             'Perplexity-User' => 'allow',
             'YouBot' => 'allow',
+            'Applebot' => 'allow',
             'MistralAI-User' => 'allow',
             'MistralAI-Index' => 'allow',
             'DuckAssistBot' => 'allow',
