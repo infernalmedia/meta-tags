@@ -45,6 +45,26 @@ class RobotsTxtTest extends TestCase
         $this->assertStringContainsString("User-agent: __usage_ai-training\nDisallow: /", $content);
     }
 
+    public function test_allowed_ai_crawlers_inherit_star_rules(): void
+    {
+        config()->set('meta-tags.robots_txt.user_agents', [
+            '*' => ['disallow' => ['/demo/*', '/romeo-test'], 'allow' => ['/public']],
+        ]);
+
+        $content = app(RobotsTxtGenerator::class)->generate('https://example.com');
+
+        // An 'allow' group replaces the '*' group entirely (RFC 9309) — the
+        // wildcard rules must be repeated or they'd stop applying to that bot.
+        $this->assertStringContainsString(
+            "User-agent: OAI-SearchBot\nAllow: /public\nDisallow: /demo/*\nDisallow: /romeo-test\nAllow: /",
+            $content
+        );
+
+        // A 'disallow' group already covers every path — nothing to inherit.
+        $this->assertStringContainsString("User-agent: GPTBot\nDisallow: /\n", $content);
+        $this->assertStringNotContainsString("User-agent: GPTBot\nDisallow: /\nAllow", $content);
+    }
+
     public function test_crawler_policy_is_overridable(): void
     {
         config()->set('meta-tags.ai.crawlers.GPTBot', 'allow');

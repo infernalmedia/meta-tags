@@ -18,8 +18,9 @@ class RobotsTxtGenerator
     public function generate(?string $baseUrl = null): string
     {
         $lines = [];
+        $userAgents = (array) config('meta-tags.robots_txt.user_agents', []);
 
-        foreach ((array) config('meta-tags.robots_txt.user_agents', []) as $agent => $rules) {
+        foreach ($userAgents as $agent => $rules) {
             $block = ["User-agent: {$agent}"];
 
             foreach ((array) ($rules['allow'] ?? []) as $path) {
@@ -34,13 +35,34 @@ class RobotsTxtGenerator
         }
 
         if (config('meta-tags.robots_txt.include_ai_crawlers')) {
+            $starAllow = (array) ($userAgents['*']['allow'] ?? []);
+            $starDisallow = (array) ($userAgents['*']['disallow'] ?? []);
+
             foreach ((array) config('meta-tags.ai.crawlers', []) as $agent => $policy) {
                 if (! in_array($policy, ['allow', 'disallow'], true)) {
                     continue;
                 }
 
-                $directive = $policy === 'disallow' ? 'Disallow' : 'Allow';
-                $lines[] = "User-agent: {$agent}\n{$directive}: /";
+                if ($policy === 'disallow') {
+                    $lines[] = "User-agent: {$agent}\nDisallow: /";
+
+                    continue;
+                }
+
+                // A named group replaces the '*' group entirely (RFC 9309) —
+                // repeat its rules so allowed bots can't crawl excluded paths.
+                $block = ["User-agent: {$agent}"];
+
+                foreach ($starAllow as $path) {
+                    $block[] = "Allow: {$path}";
+                }
+
+                foreach ($starDisallow as $path) {
+                    $block[] = "Disallow: {$path}";
+                }
+
+                $block[] = 'Allow: /';
+                $lines[] = implode("\n", $block);
             }
 
             $usage = config('meta-tags.ai.usage_ai_training');
