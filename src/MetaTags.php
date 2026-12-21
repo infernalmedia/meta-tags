@@ -6,17 +6,27 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Spatie\SchemaOrg\AboutPage;
+use Spatie\SchemaOrg\Article;
 use Spatie\SchemaOrg\BaseType;
+use Spatie\SchemaOrg\BlogPosting;
 use Spatie\SchemaOrg\BreadcrumbList;
+use Spatie\SchemaOrg\CollectionPage;
+use Spatie\SchemaOrg\ContactPage;
 use Spatie\SchemaOrg\ContactPoint;
 use Spatie\SchemaOrg\Graph;
 use Spatie\SchemaOrg\ImageObject;
 use Spatie\SchemaOrg\ListItem;
+use Spatie\SchemaOrg\MobileApplication;
 use Spatie\SchemaOrg\OpeningHoursSpecification;
 use Spatie\SchemaOrg\Organization;
 use Spatie\SchemaOrg\PostalAddress;
 use Spatie\SchemaOrg\Schema;
+use Spatie\SchemaOrg\Service;
+use Spatie\SchemaOrg\SoftwareApplication;
 use Spatie\SchemaOrg\Type;
+use Spatie\SchemaOrg\WebApplication;
+use Spatie\SchemaOrg\WebPage;
 use Spatie\SchemaOrg\WebSite;
 
 class MetaTags
@@ -368,11 +378,11 @@ class MetaTags
      * @param  Type|array<int, Type>|null  $schemas
      * @param  BreadcrumbList|array<int, array{name: string, url: string}>|null  $breadcrumb
      */
-    public function graph(Type|array|null $schemas = null, BreadcrumbList|array|null $breadcrumb = null): Graph
+    public function graph(Type|array|null $schemas = null, BreadcrumbList|array|null $breadcrumb = null, ?string $pageTitle = null): Graph
     {
         $graph = new Graph;
 
-        foreach ([$this->organization(), $this->webSite(), $this->breadcrumbList($breadcrumb)] as $node) {
+        foreach ([$this->organization(), $this->webSite(), $this->breadcrumbList($breadcrumb, $pageTitle)] as $node) {
             if ($node !== null) {
                 $graph->add($node);
             }
@@ -380,7 +390,10 @@ class MetaTags
 
         foreach (is_array($schemas) ? $schemas : [$schemas] as $schema) {
             if ($schema instanceof Type) {
-                $graph->add($schema);
+                // The graph dedupes per class+identifier — use the node's
+                // @id so several same-class nodes (e.g. Service) can coexist.
+                $id = $schema instanceof BaseType ? $schema->getProperty('@id') : null;
+                $graph->add($schema, is_string($id) && $id !== '' ? $id : Graph::IDENTIFIER_DEFAULT);
             }
         }
 
@@ -391,9 +404,9 @@ class MetaTags
      * @param  Type|array<int, Type>|null  $schemas
      * @param  BreadcrumbList|array<int, array{name: string, url: string}>|null  $breadcrumb
      */
-    public function toScript(Type|array|null $schemas = null, BreadcrumbList|array|null $breadcrumb = null): string
+    public function toScript(Type|array|null $schemas = null, BreadcrumbList|array|null $breadcrumb = null, ?string $pageTitle = null): string
     {
-        return $this->graph($schemas, $breadcrumb)->toScript();
+        return $this->graph($schemas, $breadcrumb, $pageTitle)->toScript();
     }
 
     public function organization(): ?Organization
@@ -403,6 +416,7 @@ class MetaTags
         }
 
         $organization = $this->fill(Schema::organization(), [
+            '@id' => $this->organizationId(),
             'name' => $this->decode($this->cfg('organization.name') ?? config('app.name')),
             'legalName' => $this->decode($this->cfg('organization.legal_name')),
             'alternateName' => $this->decode($this->cfg('organization.alternate_name')),
@@ -413,6 +427,8 @@ class MetaTags
             'sameAs' => $this->nonEmpty($this->cfg('organization.same_as') ?? $this->cfg('social.same_as')),
             'areaServed' => $this->cfg('organization.area_served'),
             'slogan' => $this->decode($this->translate($this->cfg('organization.slogan'))),
+            'foundingDate' => $this->cfg('organization.founding_date'),
+            'knowsLanguage' => $this->nonEmpty($this->cfg('organization.knows_language')),
         ]);
 
         if ($logo = $this->organizationLogo()) {
@@ -431,7 +447,31 @@ class MetaTags
             $organization->contactPoint($contact);
         }
 
+        if ($founder = $this->cfg('organization.founder')) {
+            $organization->founder(Schema::person()->name($this->decode($founder)));
+        }
+
         return $organization;
+    }
+
+    /**
+     * Compact `{"@id": "…"}` reference to the Organization node — reuse it as
+     * publisher/provider/hiringOrganization inside other schemas instead of
+     * duplicating the full entity. Null when Organization is disabled.
+     *
+     * @return array{'@id': string}|null
+     */
+    public function organizationRef(): ?array
+    {
+        return $this->cfg('organization.enabled') ? ['@id' => $this->organizationId()] : null;
+    }
+
+    /**
+     * @return array{'@id': string}|null
+     */
+    public function webSiteRef(): ?array
+    {
+        return $this->cfg('website.enabled') ? ['@id' => $this->webSiteId()] : null;
     }
 
     public function webSite(): ?WebSite
@@ -441,18 +481,155 @@ class MetaTags
         }
 
         return $this->fill(Schema::webSite(), [
+            '@id' => $this->webSiteId(),
             'name' => $this->decode($this->cfg('website.name') ?? config('app.name')),
             'description' => $this->decode($this->cfg('website.description')),
             'url' => config('app.url'),
             'sameAs' => $this->nonEmpty($this->cfg('website.same_as') ?? $this->cfg('social.same_as')),
             'inLanguage' => app()->getLocale(),
+            'publisher' => $this->organizationRef(),
         ]);
+    }
+
+    /**
+     * Page-type nodes for the current page — pick the concrete type that
+     * matches the route (aboutPage, contactPage, collectionPage). Defaults
+     * link the page to the WebSite and Organization via @id; pass $props
+     * to override or extend (datePublished, dateModified, breadcrumb, …).
+     *
+     * @param  array<string, mixed>  $props
+     */
+    public function webPage(array $props = []): WebPage
+    {
+        return $this->pageNode(Schema::webPage(), $props);
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     */
+    public function aboutPage(array $props = []): AboutPage
+    {
+        return $this->pageNode(Schema::aboutPage(), $props);
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     */
+    public function contactPage(array $props = []): ContactPage
+    {
+        return $this->pageNode(Schema::contactPage(), $props);
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     */
+    public function collectionPage(array $props = []): CollectionPage
+    {
+        return $this->pageNode(Schema::collectionPage(), $props);
+    }
+
+    /**
+     * Service node — provider defaults to the Organization @id.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    public function service(array $props = []): Service
+    {
+        return $this->fill(Schema::service(), array_merge([
+            '@id' => $props['url'] ?? null,
+            'provider' => $this->organizationRef(),
+        ], $props));
+    }
+
+    /**
+     * SoftwareApplication node for product pages — 'software' (default),
+     * 'web' (WebApplication, SaaS/widgets) or 'mobile' (MobileApplication).
+     * Provider defaults to the Organization @id.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    public function softwareApplication(array $props = [], string $type = 'software'): SoftwareApplication|WebApplication|MobileApplication
+    {
+        $app = match ($type) {
+            'web' => Schema::webApplication(),
+            'mobile' => Schema::mobileApplication(),
+            default => Schema::softwareApplication(),
+        };
+
+        return $this->fill($app, array_merge([
+            '@id' => $props['url'] ?? null,
+            'provider' => $this->organizationRef(),
+        ], $props));
+    }
+
+    /**
+     * Article node — publisher defaults to the Organization @id and
+     * mainEntityOfPage to the current URL.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    public function article(array $props = []): Article
+    {
+        return $this->articleNode(Schema::article(), $props);
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     */
+    public function blogPosting(array $props = []): BlogPosting
+    {
+        return $this->articleNode(Schema::blogPosting(), $props);
+    }
+
+    /**
+     * @template T of BaseType
+     *
+     * @param  T  $page
+     * @param  array<string, mixed>  $props
+     * @return T
+     */
+    protected function pageNode(BaseType $page, array $props): BaseType
+    {
+        return $this->fill($page, array_merge([
+            '@id' => URL::current(),
+            'url' => URL::current(),
+            'name' => $this->title(),
+            'inLanguage' => app()->getLocale(),
+            'isPartOf' => $this->webSiteRef(),
+            'about' => $this->organizationRef(),
+        ], $props));
+    }
+
+    /**
+     * @template T of BaseType
+     *
+     * @param  T  $article
+     * @param  array<string, mixed>  $props
+     * @return T
+     */
+    protected function articleNode(BaseType $article, array $props): BaseType
+    {
+        return $this->fill($article, array_merge([
+            'publisher' => $this->organizationRef(),
+            'mainEntityOfPage' => ['@id' => URL::current()],
+            'inLanguage' => app()->getLocale(),
+        ], $props));
+    }
+
+    protected function organizationId(): string
+    {
+        return $this->cfg('organization.id') ?? rtrim((string) config('app.url'), '/').'#organization';
+    }
+
+    protected function webSiteId(): string
+    {
+        return $this->cfg('website.id') ?? rtrim((string) config('app.url'), '/').'#website';
     }
 
     /**
      * @param  BreadcrumbList|array<int, array{name: string, url: string}>|null  $custom
      */
-    public function breadcrumbList(BreadcrumbList|array|null $custom = null): ?BreadcrumbList
+    public function breadcrumbList(BreadcrumbList|array|null $custom = null, ?string $pageTitle = null): ?BreadcrumbList
     {
         if ($custom instanceof BreadcrumbList) {
             return $custom;
@@ -464,14 +641,14 @@ class MetaTags
 
         return Schema::breadcrumbList()
             ->name(config('app.name'))
-            ->itemListElement($this->breadcrumbItems(is_array($custom) ? $custom : null));
+            ->itemListElement($this->breadcrumbItems(is_array($custom) ? $custom : null, $pageTitle));
     }
 
     /**
      * @param  array<int, array{name: string, url: string}>|null  $custom
      * @return array<int, ListItem>
      */
-    protected function breadcrumbItems(?array $custom): array
+    protected function breadcrumbItems(?array $custom, ?string $pageTitle = null): array
     {
         $appUrl = rtrim((string) config('app.url'), '/');
         $items = [$this->breadcrumbEntry(1, (string) config('app.name'), $appUrl)];
@@ -486,7 +663,7 @@ class MetaTags
         }
 
         if (Route::currentRouteName() !== $this->cfg('breadcrumb.home_route')) {
-            $items[] = $this->breadcrumbEntry($position, $this->title(), URL::current());
+            $items[] = $this->breadcrumbEntry($position, $pageTitle ?? $this->title(), URL::current());
         }
 
         return $items;

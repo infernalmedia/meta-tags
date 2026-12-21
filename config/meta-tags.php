@@ -136,9 +136,13 @@ return [
     // Set 'enabled' => false to drop Organization from the JSON-LD graph.
     'organization' => [
         'enabled' => true,
+        'id' => null, // → '{app.url}#organization' — reused by *Ref() helpers
         'name' => null, // → config('app.name')
         'legal_name' => null,
         'alternate_name' => null,
+        'founding_date' => null, // ISO-8601 date or year
+        'knows_language' => [], // e.g. ['fr', 'en']
+        'founder' => null, // person name → founder Person node
         'description' => null,
         'email' => null,
         'phone' => null,
@@ -168,6 +172,7 @@ return [
     // Set 'enabled' => false to drop WebSite from the JSON-LD graph.
     'website' => [
         'enabled' => true,
+        'id' => null, // → '{app.url}#website'
         'name' => null, // → config('app.name')
         'description' => null,
         'same_as' => null, // → social.same_as

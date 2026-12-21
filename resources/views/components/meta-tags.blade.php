@@ -126,8 +126,8 @@
 
 @if (config('meta-tags.stacks.json_ld'))
     @pushOnce(config('meta-tags.stacks.json_ld'), 'meta-tags-json-ld')
-        @include('meta-tags::partials.json-ld', ['script' => $meta->toScript($schemas, $breadcrumb)])
+        @include('meta-tags::partials.json-ld', ['script' => $meta->toScript($schemas, $breadcrumb, $title)])
     @endPushOnce
 @else
-    @include('meta-tags::partials.json-ld', ['script' => $meta->toScript($schemas, $breadcrumb)])
+    @include('meta-tags::partials.json-ld', ['script' => $meta->toScript($schemas, $breadcrumb, $title)])
 @endif

@@ -346,7 +346,7 @@ class ComponentRenderTest extends TestCase
                 return 'Titre custom';
             }
 
-            protected function breadcrumbItems(?array $custom): array
+            protected function breadcrumbItems(?array $custom, ?string $pageTitle = null): array
             {
                 return [];
             }

@@ -11,6 +11,7 @@ use Infernalmedia\MetaTags\Facades\MetaTags as MetaTagsFacade;
 use Infernalmedia\MetaTags\MetaTags;
 use Infernalmedia\MetaTags\Tests\TestCase;
 use Spatie\SchemaOrg\ListItem;
+use Spatie\SchemaOrg\Person;
 use Spatie\SchemaOrg\PostalAddress;
 use Spatie\SchemaOrg\Schema;
 use Spatie\SchemaOrg\WebPage;
@@ -325,6 +326,149 @@ class MetaTagsServiceTest extends TestCase
         $this->assertInstanceOf(PostalAddress::class, $props['address']);
         $this->assertSame('Québec', $props['address']->getProperty('addressLocality'));
         $this->assertNotNull($props['contactPoint']);
+    }
+
+    public function test_organization_emits_stable_id(): void
+    {
+        config()->set('app.url', 'https://example.com');
+
+        $org = $this->metaTags->organization();
+
+        $this->assertNotNull($org);
+        $this->assertSame('https://example.com#organization', $org->getProperty('@id'));
+    }
+
+    public function test_organization_extended_fields(): void
+    {
+        config()->set('meta-tags.organization.founding_date', '2009');
+        config()->set('meta-tags.organization.knows_language', ['fr', 'en']);
+        config()->set('meta-tags.organization.founder', 'Jean Lalande');
+
+        $org = $this->metaTags->organization();
+
+        $this->assertNotNull($org);
+        $props = $org->getProperties();
+
+        $this->assertSame('2009', $props['foundingDate']);
+        $this->assertSame(['fr', 'en'], $props['knowsLanguage']);
+        $this->assertInstanceOf(Person::class, $props['founder']);
+        $this->assertSame('Jean Lalande', $props['founder']->getProperty('name'));
+    }
+
+    public function test_organization_ref_returns_id_link(): void
+    {
+        config()->set('app.url', 'https://example.com');
+
+        $this->assertSame(['@id' => 'https://example.com#organization'], $this->metaTags->organizationRef());
+
+        config()->set('meta-tags.organization.enabled', false);
+
+        $this->assertNull($this->metaTags->organizationRef());
+    }
+
+    public function test_website_links_to_organization(): void
+    {
+        config()->set('app.url', 'https://example.com');
+
+        $site = $this->metaTags->webSite();
+
+        $this->assertNotNull($site);
+        $this->assertSame('https://example.com#website', $site->getProperty('@id'));
+        $this->assertSame(['@id' => 'https://example.com#organization'], $site->getProperty('publisher'));
+    }
+
+    public function test_website_has_no_publisher_without_organization(): void
+    {
+        config()->set('meta-tags.organization.enabled', false);
+
+        $site = $this->metaTags->webSite();
+
+        $this->assertNotNull($site);
+        $this->assertNull($site->getProperty('publisher'));
+    }
+
+    public function test_web_page_builder_defaults(): void
+    {
+        config()->set('app.url', 'https://example.com');
+        config()->set('app.name', 'Mon Site');
+        app()->setLocale('fr');
+
+        $page = $this->metaTags->webPage();
+
+        $this->assertSame('http://localhost', $page->getProperty('@id'));
+        $this->assertSame('http://localhost', $page->getProperty('url'));
+        $this->assertSame('fr', $page->getProperty('inLanguage'));
+        $this->assertSame(['@id' => 'https://example.com#website'], $page->getProperty('isPartOf'));
+        $this->assertSame(['@id' => 'https://example.com#organization'], $page->getProperty('about'));
+    }
+
+    public function test_page_type_builders_return_concrete_types(): void
+    {
+        $this->assertSame('AboutPage', $this->metaTags->aboutPage()->getType());
+        $this->assertSame('ContactPage', $this->metaTags->contactPage()->getType());
+        $this->assertSame('CollectionPage', $this->metaTags->collectionPage()->getType());
+    }
+
+    public function test_service_builder_links_provider_to_organization(): void
+    {
+        config()->set('app.url', 'https://example.com');
+
+        $service = $this->metaTags->service([
+            'name' => 'Conception Web',
+            'serviceType' => 'Web design',
+            'url' => 'https://example.com/services#web',
+        ]);
+
+        $this->assertSame('Conception Web', $service->getProperty('name'));
+        $this->assertSame('Web design', $service->getProperty('serviceType'));
+        $this->assertSame('https://example.com/services#web', $service->getProperty('@id'));
+        $this->assertSame(['@id' => 'https://example.com#organization'], $service->getProperty('provider'));
+    }
+
+    public function test_same_type_nodes_need_distinct_ids_to_share_a_graph(): void
+    {
+        $graph = $this->metaTags->graph([
+            $this->metaTags->service(['name' => 'A', 'url' => 'https://example.com#a']),
+            $this->metaTags->service(['name' => 'B', 'url' => 'https://example.com#b']),
+        ]);
+
+        $this->assertStringContainsString('https://example.com#a', $graph->toScript());
+        $this->assertStringContainsString('https://example.com#b', $graph->toScript());
+    }
+
+    public function test_software_application_builder(): void
+    {
+        config()->set('app.url', 'https://example.com');
+
+        $app = $this->metaTags->softwareApplication([
+            'name' => 'Alfred',
+            'applicationCategory' => 'BusinessApplication',
+            'operatingSystem' => 'Web',
+        ]);
+
+        $this->assertSame('SoftwareApplication', $app->getType());
+        $this->assertSame('Alfred', $app->getProperty('name'));
+        $this->assertSame('BusinessApplication', $app->getProperty('applicationCategory'));
+        $this->assertSame(['@id' => 'https://example.com#organization'], $app->getProperty('provider'));
+
+        $this->assertSame('WebApplication', $this->metaTags->softwareApplication([], 'web')->getType());
+        $this->assertSame('MobileApplication', $this->metaTags->softwareApplication([], 'mobile')->getType());
+    }
+
+    public function test_article_builders_default_publisher_and_page(): void
+    {
+        config()->set('app.url', 'https://example.com');
+        app()->setLocale('en');
+
+        $post = $this->metaTags->blogPosting(['headline' => 'An article']);
+
+        $this->assertSame('BlogPosting', $post->getType());
+        $this->assertSame('An article', $post->getProperty('headline'));
+        $this->assertSame(['@id' => 'https://example.com#organization'], $post->getProperty('publisher'));
+        $this->assertSame(['@id' => 'http://localhost'], $post->getProperty('mainEntityOfPage'));
+        $this->assertSame('en', $post->getProperty('inLanguage'));
+
+        $this->assertSame('Article', $this->metaTags->article()->getType());
     }
 
     public function test_indexing_kill_switch_forces_noindex_and_cannot_be_overridden(): void
