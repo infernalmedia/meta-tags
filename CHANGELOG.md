@@ -2,7 +2,7 @@
 
 All notable changes to `meta-tags` will be documented in this file.
 
-## Unreleased
+## 2.2.0 - 2026-12-21
 
 ### Added
 
@@ -29,9 +29,11 @@ All notable changes to `meta-tags` will be documented in this file.
 
 - `robots.txt`: named AI crawler groups now inherit the `*` block's
   `Allow`/`Disallow` paths (RFC 9309 — a named group doesn't fall back to
-  `*`), so global exclusions keep applying to every bot
+  `*`), so global exclusions keep applying to every bot — including the
+  `__usage_ai-training` group when the training policy is `allow`
 - `ai.crawlers` preset: removed retired tokens (`FacebookBot`, `cohere-*`),
-  aligned with the crawler lists vendors actually publish
+  added `Applebot` to the allowed search crawlers — aligned with the
+  crawler lists vendors actually publish
 
 ### Removed
 
