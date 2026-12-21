@@ -100,6 +100,9 @@ return [
     ],
 
     'tracking' => [
+        // Master switch: snippets emit only when enabled — an opt-in flag,
+        // not inferred from APP_ENV (staging also runs APP_ENV=production).
+        'enabled' => env('TRACKING_ENABLED', false),
         // GTM container id (GTM-XXXXXX); null → all GTM output off.
         'gtm' => env('GOOGLE_TAG_MANAGER'),
         // GTM Environments: only ever set on non-production deployments.

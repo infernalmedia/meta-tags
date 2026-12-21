@@ -2,6 +2,16 @@
 
 All notable changes to `meta-tags` will be documented in this file.
 
+## 2.3.0 - 2026-12-21
+
+### Added
+
+- `tracking.enabled` (`TRACKING_ENABLED`, default `false`) — master switch
+  for the GTM, Facebook Pixel and MS Clarity snippets. An explicit opt-in
+  rather than an APP_ENV inference, since staging deployments also run
+  `APP_ENV=production`; replaces wrapping snippets in a layout
+  `App::environment('production')` check.
+
 ## 2.2.0 - 2026-12-21
 
 ### Added

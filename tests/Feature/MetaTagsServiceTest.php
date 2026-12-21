@@ -270,6 +270,7 @@ class MetaTagsServiceTest extends TestCase
 
     public function test_gtm_returns_id_and_env_parameters(): void
     {
+        config()->set('meta-tags.tracking.enabled', true);
         config()->set('meta-tags.tracking.gtm', 'GTM-ABC');
         $this->assertSame(['id' => 'GTM-ABC', 'env' => ''], $this->metaTags->gtm());
 
@@ -280,6 +281,29 @@ class MetaTagsServiceTest extends TestCase
 
         $this->assertStringStartsWith('&gtm_auth=auth-x', (string) $gtm['env']);
         $this->assertStringEndsWith('&gtm_cookies_win=x', (string) $gtm['env']);
+    }
+
+    public function test_tracking_suppressed_when_not_enabled(): void
+    {
+        config()->set('meta-tags.tracking.gtm', 'GTM-ABC');
+        config()->set('meta-tags.tracking.facebook_pixel', '123');
+        config()->set('meta-tags.tracking.ms_clarity', 'abc');
+
+        $this->assertNull($this->metaTags->gtm());
+        $this->assertNull($this->metaTags->facebookPixelId());
+        $this->assertNull($this->metaTags->msClarityId());
+    }
+
+    public function test_tracking_emitted_when_enabled(): void
+    {
+        config()->set('meta-tags.tracking.enabled', true);
+        config()->set('meta-tags.tracking.gtm', 'GTM-ABC');
+        config()->set('meta-tags.tracking.facebook_pixel', '123');
+        config()->set('meta-tags.tracking.ms_clarity', 'abc');
+
+        $this->assertSame(['id' => 'GTM-ABC', 'env' => ''], $this->metaTags->gtm());
+        $this->assertSame('123', $this->metaTags->facebookPixelId());
+        $this->assertSame('abc', $this->metaTags->msClarityId());
     }
 
     public function test_ai_metas_emit_bing_and_tdm(): void

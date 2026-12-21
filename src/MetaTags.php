@@ -286,7 +286,7 @@ class MetaTags
      */
     public function gtm(): ?array
     {
-        $id = $this->cfg('tracking.gtm');
+        $id = $this->trackingAllowed() ? $this->cfg('tracking.gtm') : null;
 
         if (! $id) {
             return null;
@@ -309,12 +309,21 @@ class MetaTags
 
     public function facebookPixelId(): ?string
     {
-        return $this->cfg('tracking.facebook_pixel');
+        return $this->trackingAllowed() ? $this->cfg('tracking.facebook_pixel') : null;
     }
 
     public function msClarityId(): ?string
     {
-        return $this->cfg('tracking.ms_clarity');
+        return $this->trackingAllowed() ? $this->cfg('tracking.ms_clarity') : null;
+    }
+
+    /**
+     * Master switch for all tracking snippets: an explicit opt-in, not
+     * inferred from APP_ENV (staging deployments also run production).
+     */
+    protected function trackingAllowed(): bool
+    {
+        return (bool) $this->cfg('tracking.enabled', false);
     }
 
     /**

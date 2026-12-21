@@ -37,6 +37,7 @@ Controllers can drive the same logic through `MetaTags::` (facade) or `app(MetaT
 - `robots_txt.*` — generated `GET /robots.txt` (opt-in: `enabled => true` + delete any static `public/robots.txt`); `ai.crawlers` maps agents to `allow`/`disallow`/`null`; named AI groups inherit the `*` block's rules (RFC 9309)
 - `indexnow.*` — `INDEXNOW_KEY` serves `GET /{key}.txt`; `php artisan meta-tags:index-now {urls?*}` submits to Bing/IndexNow (`urls` config = default list)
 - `humans_txt` — path → `GET /humans.txt` + `<link rel="author">`; file may use `{author}` `{generator}` `{app_url}` `{agency_*}` `{twitter}` `{modified}` placeholders
+- `tracking.*` — `enabled` (`TRACKING_ENABLED`, default `false`) is the master switch for `gtm`/`facebook_pixel`/`ms_clarity` ids (null → snippet off); an explicit opt-in, not APP_ENV-inferred (staging runs `APP_ENV=production` too)
 - `stacks.*` — Blade stack names for snippet output (`null` → inline)
 
 ## Production warning

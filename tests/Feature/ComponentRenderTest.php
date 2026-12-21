@@ -275,6 +275,7 @@ class ComponentRenderTest extends TestCase
 
     public function test_renders_gtm_on_configured_stack(): void
     {
+        config()->set('meta-tags.tracking.enabled', true);
         config()->set('meta-tags.tracking.gtm', 'GTM-ABC123');
 
         $html = Blade::render('<x-infernal-meta-tags />@stack("head-js")@stack("top-body")');
@@ -286,6 +287,7 @@ class ComponentRenderTest extends TestCase
 
     public function test_gtm_inline_when_stack_null(): void
     {
+        config()->set('meta-tags.tracking.enabled', true);
         config()->set('meta-tags.tracking.gtm', 'GTM-ABC123');
         config()->set('meta-tags.stacks.gtm_script', null);
         config()->set('meta-tags.stacks.gtm_noscript', null);
@@ -298,6 +300,7 @@ class ComponentRenderTest extends TestCase
 
     public function test_renders_facebook_pixel(): void
     {
+        config()->set('meta-tags.tracking.enabled', true);
         config()->set('meta-tags.tracking.facebook_pixel', '12345');
         config()->set('meta-tags.stacks.facebook_pixel', null);
 
@@ -309,6 +312,7 @@ class ComponentRenderTest extends TestCase
 
     public function test_renders_ms_clarity(): void
     {
+        config()->set('meta-tags.tracking.enabled', true);
         config()->set('meta-tags.tracking.ms_clarity', 'abc123');
         config()->set('meta-tags.stacks.ms_clarity', null);
 
