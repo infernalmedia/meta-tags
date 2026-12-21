@@ -257,6 +257,20 @@ return [
         ],
     ],
 
+    /*
+     * IndexNow — ping Bing/Copilot when content changes so citations stay
+     * fresh. key enables GET /{key}.txt (the verification file IndexNow
+     * requires). Submit with `php artisan meta-tags:index-now {urls?*}` —
+     * urls is the default list when the command gets no arguments (point it
+     * at a closure/class resolving fresh URLs on your app if you want).
+     */
+    'indexnow' => [
+        'key' => env('INDEXNOW_KEY'), // filename-safe token; null → off
+        'host' => null, // → host of config('app.url')
+        'endpoint' => 'https://api.indexnow.org/indexnow',
+        'urls' => [],
+    ],
+
     'robots_txt' => [
         // Registers GET /robots.txt (delete any static public/robots.txt).
         'enabled' => false,

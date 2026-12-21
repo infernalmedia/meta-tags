@@ -4,8 +4,10 @@ namespace Infernalmedia\MetaTags;
 
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
+use Infernalmedia\MetaTags\Console\Commands\IndexNowCommand;
 use Infernalmedia\MetaTags\Console\Commands\UpgradeConfigCommand;
 use Infernalmedia\MetaTags\Http\Controllers\HumansTxtController;
+use Infernalmedia\MetaTags\Http\Controllers\IndexNowKeyController;
 use Infernalmedia\MetaTags\Http\Controllers\RobotsTxtController;
 use Infernalmedia\MetaTags\Http\Controllers\SitemapController;
 use Infernalmedia\MetaTags\Support\RobotsTxtGenerator;
@@ -22,7 +24,7 @@ class MetaTagsServiceProvider extends PackageServiceProvider
             ->hasConfigFile()
             ->hasViews()
             ->hasViewComponent('infernal', MetaTagsComponent::class)
-            ->hasCommand(UpgradeConfigCommand::class);
+            ->hasCommands([UpgradeConfigCommand::class, IndexNowCommand::class]);
     }
 
     public function packageRegistered(): void
@@ -49,6 +51,11 @@ class MetaTagsServiceProvider extends PackageServiceProvider
         if (! config('meta-tags.indexing.enabled', false)) {
             Route::get('sitemap.xml', SitemapController::class)
                 ->name('meta-tags.sitemap');
+        }
+
+        if ($key = config('meta-tags.indexnow.key')) {
+            Route::get("{$key}.txt", IndexNowKeyController::class)
+                ->name('meta-tags.indexnow-key');
         }
 
         if (config('meta-tags.humans_txt')) {
