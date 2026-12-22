@@ -10,7 +10,10 @@ use Illuminate\Support\Facades\URL;
 use Infernalmedia\MetaTags\Facades\MetaTags as MetaTagsFacade;
 use Infernalmedia\MetaTags\MetaTags;
 use Infernalmedia\MetaTags\Tests\TestCase;
+use Spatie\SchemaOrg\Contracts\LocalBusinessContract;
+use Spatie\SchemaOrg\GeoCoordinates;
 use Spatie\SchemaOrg\ListItem;
+use Spatie\SchemaOrg\OfferCatalog;
 use Spatie\SchemaOrg\Person;
 use Spatie\SchemaOrg\PostalAddress;
 use Spatie\SchemaOrg\Schema;
@@ -377,6 +380,98 @@ class MetaTagsServiceTest extends TestCase
         $this->assertSame(['fr', 'en'], $props['knowsLanguage']);
         $this->assertInstanceOf(Person::class, $props['founder']);
         $this->assertSame('Jean Lalande', $props['founder']->getProperty('name'));
+    }
+
+    public function test_organization_type_switches_to_named_subtype(): void
+    {
+        $org = $this->metaTags->organization();
+        $this->assertNotNull($org);
+        $this->assertSame('Organization', $org->getType());
+
+        config()->set('meta-tags.organization.type', 'ProfessionalService');
+
+        $org = $this->metaTags->organization();
+
+        $this->assertNotNull($org);
+        $this->assertSame('ProfessionalService', $org->getType());
+        $this->assertInstanceOf(LocalBusinessContract::class, $org);
+    }
+
+    public function test_organization_local_business_fields(): void
+    {
+        config()->set('meta-tags.organization.type', 'ProfessionalService');
+        config()->set('meta-tags.organization.geo', ['latitude' => 46.791008, 'longitude' => -71.287232]);
+        config()->set('meta-tags.organization.price_range', '$$');
+        config()->set('meta-tags.organization.opening_hours', [
+            'days' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+            'start' => '08:30:00',
+            'end' => '18:00:00',
+        ]);
+
+        $org = $this->metaTags->organization();
+
+        $this->assertNotNull($org);
+        $props = $org->getProperties();
+
+        $this->assertInstanceOf(GeoCoordinates::class, $props['geo']);
+        $this->assertSame(46.791008, $props['geo']->getProperty('latitude'));
+        $this->assertSame(-71.287232, $props['geo']->getProperty('longitude'));
+        $this->assertSame('$$', $props['priceRange']);
+        $this->assertSame('08:30:00', $props['openingHoursSpecification']->getProperty('opens'));
+    }
+
+    public function test_organization_skips_local_business_fields_on_plain_organization(): void
+    {
+        config()->set('meta-tags.organization.geo', ['latitude' => 46.791008, 'longitude' => -71.287232]);
+        config()->set('meta-tags.organization.price_range', '$$');
+        config()->set('meta-tags.organization.opening_hours', [
+            'days' => ['Monday'],
+            'start' => '08:30:00',
+            'end' => '18:00:00',
+        ]);
+
+        $org = $this->metaTags->organization();
+
+        $this->assertNotNull($org);
+        $props = $org->getProperties();
+
+        $this->assertSame('Organization', $org->getType());
+        $this->assertArrayNotHasKey('geo', $props);
+        $this->assertArrayNotHasKey('priceRange', $props);
+        $this->assertArrayNotHasKey('openingHoursSpecification', $props);
+    }
+
+    public function test_organization_offer_catalog_lists_org_provided_services(): void
+    {
+        config()->set('app.url', 'https://example.com');
+
+        $this->metaTags->service(['name' => 'A', 'url' => 'https://example.com/services#a']);
+        $this->metaTags->service(['name' => 'B']); // no url → no @id → embedded
+        $this->metaTags->service([
+            'name' => 'C',
+            'url' => 'https://example.com/services#c',
+            'provider' => ['@id' => 'https://other.example#org'],
+        ]);
+
+        $org = $this->metaTags->organization();
+
+        $this->assertNotNull($org);
+        $catalog = $org->getProperty('hasOfferCatalog');
+
+        $this->assertInstanceOf(OfferCatalog::class, $catalog);
+        $items = $catalog->getProperty('itemListElement');
+        $this->assertCount(2, $items);
+        $this->assertSame('Service', $items[0]->getType());
+        $this->assertSame('https://example.com/services#a', $items[0]->getProperty('@id'));
+        $this->assertSame('B', $items[1]->getProperty('name'));
+    }
+
+    public function test_organization_has_no_offer_catalog_without_services(): void
+    {
+        $org = $this->metaTags->organization();
+
+        $this->assertNotNull($org);
+        $this->assertNull($org->getProperty('hasOfferCatalog'));
     }
 
     public function test_organization_ref_returns_id_link(): void

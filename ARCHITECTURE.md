@@ -76,7 +76,13 @@ The package assumes the consuming app provides:
   translated), logo `ImageObject`, `PostalAddress`, `ContactPoint` with
   `OpeningHoursSpecification`; stable `@id` (`organization.id`,
   `{app.url}#organization` by default); dropped entirely when
-  `organization.enabled` is false
+  `organization.enabled` is false. `organization.type` retypes the node
+  (`ProfessionalService`, `Store`, … any `Spatie\SchemaOrg\*` class name) —
+  a `LocalBusiness` subtype unlocks `geo`, `price_range` and top-level
+  `openingHoursSpecification` for Google's local business rich result.
+  `service()` nodes using the default org provider are collected as
+  `hasOfferCatalog` → `OfferCatalog` `@id` refs (built before `graph()`
+  renders)
 - `WebSite` — name, description, url, sameAs, `inLanguage` (app locale),
   `publisher` → Organization `@id`; stable `@id` (`website.id`,
   `{app.url}#website`); gated by `website.enabled`

@@ -27,6 +27,8 @@ Use `<x-infernal-meta-tags>` if `component.alias` is `null` (app has its own `Me
 
 Controllers can drive the same logic through `MetaTags::` (facade) or `app(MetaTags::class)`: `organization()`, `webSite()`, `breadcrumbList()`, `graph()`, `toScript()`, plus page-type builders `webPage()`/`aboutPage()`/`contactPage()`/`collectionPage()`, `service()`, `softwareApplication($props, 'software'|'web'|'mobile')` (product pages), `article()`/`blogPosting()`, `faqPage($questions, $props)` (FAQ sections — `[question, answer]` pairs become `mainEntity` Question/Answer nodes; AI citability, not Google rich results). Builders pre-fill `publisher`/`provider`/`isPartOf`/`about` with `organizationRef()`/`webSiteRef()` `['@id' => …]` links — pass `$props` to override.
 
+Rich Results Test caveat: it only reports types eligible for Google rich results — `Service` (and FAQ on non-gov/health sites) are valid schema.org but invisible there; validate full graphs with validator.schema.org. To get a business detected, set `organization.type` to a `LocalBusiness` subtype (e.g. `ProfessionalService`) — unlocks `geo`, `price_range`, top-level `openingHoursSpecification`, and any `service()` built before render joins the org's `hasOfferCatalog`.
+
 ## Config essentials
 
 `config/meta-tags.php` (publish: `vendor:publish --tag=meta-tags-config`). snake_case keys, all overridable by `env()`:

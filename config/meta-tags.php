@@ -140,6 +140,14 @@ return [
     'organization' => [
         'enabled' => true,
         'id' => null, // → '{app.url}#organization' — reused by *Ref() helpers
+        /*
+         * schema.org @type for the node — null → 'Organization'. Name a
+         * LocalBusiness subtype ('ProfessionalService', 'Store',
+         * 'Restaurant', …) to make it eligible for Google's local business
+         * rich result and unlock the geo/price_range/opening_hours
+         * properties below (off-spec on a generic Organization).
+         */
+        'type' => null,
         'name' => null, // → config('app.name')
         'legal_name' => null,
         'alternate_name' => null,
@@ -167,6 +175,13 @@ return [
             'start' => env('OPENING_HOURS_START'),
             'end' => env('OPENING_HOURS_END'),
         ],
+        // LocalBusiness fields — emitted only when 'type' is a LocalBusiness
+        // subtype. Google wants ≥5 decimal places on the coordinates.
+        'geo' => [
+            'latitude' => null,
+            'longitude' => null,
+        ],
+        'price_range' => null, // e.g. '$$'
         'area_served' => null,
         'slogan' => null, // run through __()
         'same_as' => null, // → social.same_as

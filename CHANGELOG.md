@@ -2,6 +2,26 @@
 
 All notable changes to `meta-tags` will be documented in this file.
 
+## 2.5.0 - 2026-12-22
+
+### Added
+
+- `organization.type` — names the schema.org `@type` of the organization
+  node (`null` → `Organization`). Set a `LocalBusiness` subtype such as
+  `ProfessionalService` to make the node eligible for Google's local
+  business rich result (requires `name` + `address`, both already
+  config-driven).
+- `organization.geo` (`latitude`/`longitude` → `GeoCoordinates`) and
+  `organization.price_range` (`priceRange`), plus top-level
+  `openingHoursSpecification` — emitted only when `organization.type`
+  resolves to a `LocalBusiness` subtype, since they are off-spec on a
+  generic `Organization`.
+- `service()`-built nodes with the default org provider are collected and
+  linked from the organization node as `hasOfferCatalog` → `OfferCatalog`
+  (`itemListElement` carries `@id`-typed refs when available). Services
+  with a custom `provider` are not collected; services built after
+  `graph()` renders are not listed.
+
 ## 2.4.0 - 2026-12-21
 
 ### Added

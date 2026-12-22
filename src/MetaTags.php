@@ -14,13 +14,15 @@ use Spatie\SchemaOrg\BreadcrumbList;
 use Spatie\SchemaOrg\CollectionPage;
 use Spatie\SchemaOrg\ContactPage;
 use Spatie\SchemaOrg\ContactPoint;
+use Spatie\SchemaOrg\Contracts\LocalBusinessContract;
 use Spatie\SchemaOrg\FAQPage;
+use Spatie\SchemaOrg\GeoCoordinates;
 use Spatie\SchemaOrg\Graph;
 use Spatie\SchemaOrg\ImageObject;
 use Spatie\SchemaOrg\ListItem;
 use Spatie\SchemaOrg\MobileApplication;
+use Spatie\SchemaOrg\OfferCatalog;
 use Spatie\SchemaOrg\OpeningHoursSpecification;
-use Spatie\SchemaOrg\Organization;
 use Spatie\SchemaOrg\PostalAddress;
 use Spatie\SchemaOrg\Schema;
 use Spatie\SchemaOrg\Service;
@@ -32,6 +34,15 @@ use Spatie\SchemaOrg\WebSite;
 
 class MetaTags
 {
+    /**
+     * Service nodes built through service() with the default org provider —
+     * attached to the Organization node as hasOfferCatalog when graph()
+     * materializes it.
+     *
+     * @var array<int, Service>
+     */
+    protected array $services = [];
+
     /**
      * Resolved title: explicit value > config default > app name.
      * The {app} | {title} format only applies to a real title.
@@ -419,13 +430,16 @@ class MetaTags
         return $this->graph($schemas, $breadcrumb, $pageTitle)->toScript();
     }
 
-    public function organization(): ?Organization
+    public function organization(): ?BaseType
     {
         if (! $this->cfg('organization.enabled')) {
             return null;
         }
 
-        $organization = $this->fill(Schema::organization(), [
+        $founder = $this->cfg('organization.founder');
+        $image = $this->cfg('organization.image');
+
+        $organization = $this->fill($this->organizationType(), [
             '@id' => $this->organizationId(),
             'name' => $this->decode($this->cfg('organization.name') ?? config('app.name')),
             'legalName' => $this->decode($this->cfg('organization.legal_name')),
@@ -439,29 +453,83 @@ class MetaTags
             'slogan' => $this->decode($this->translate($this->cfg('organization.slogan'))),
             'foundingDate' => $this->cfg('organization.founding_date'),
             'knowsLanguage' => $this->nonEmpty($this->cfg('organization.knows_language')),
+            'logo' => $this->organizationLogo(),
+            'image' => $image !== null ? Schema::imageObject()->url($image) : null,
+            'address' => $this->postalAddress(),
+            'contactPoint' => $this->contactPoint(),
+            'founder' => $founder !== null ? Schema::person()->name($this->decode($founder)) : null,
         ]);
 
-        if ($logo = $this->organizationLogo()) {
-            $organization->logo($logo);
+        if ($this->localBusinessTyped()) {
+            $this->fill($organization, [
+                'geo' => $this->geoCoordinates(),
+                'priceRange' => $this->cfg('organization.price_range'),
+                'openingHoursSpecification' => $this->openingHours(),
+            ]);
         }
 
-        if ($image = $this->cfg('organization.image')) {
-            $organization->image(Schema::imageObject()->url($image));
-        }
-
-        if ($address = $this->postalAddress()) {
-            $organization->address($address);
-        }
-
-        if ($contact = $this->contactPoint()) {
-            $organization->contactPoint($contact);
-        }
-
-        if ($founder = $this->cfg('organization.founder')) {
-            $organization->founder(Schema::person()->name($this->decode($founder)));
+        if ($this->services !== []) {
+            $organization->setProperty('hasOfferCatalog', $this->offerCatalog());
         }
 
         return $organization;
+    }
+
+    /**
+     * Concrete node class for the organization graph node — 'Organization'
+     * by default, or any schema.org subtype named by organization.type
+     * ('ProfessionalService', 'LocalBusiness', 'Store', …). Setting a
+     * LocalBusiness subtype makes the node eligible for Google's local
+     * business rich result.
+     */
+    protected function organizationType(): BaseType
+    {
+        $type = $this->cfg('organization.type');
+        $class = is_string($type) && $type !== '' ? 'Spatie\\SchemaOrg\\'.Str::studly($type) : null;
+
+        return $class !== null && is_a($class, BaseType::class, true) ? new $class : Schema::organization();
+    }
+
+    /**
+     * True when organization.type resolves to a LocalBusiness subtype —
+     * gates the LocalBusiness-only properties (geo, priceRange,
+     * openingHoursSpecification) that are off-spec on a generic
+     * Organization.
+     */
+    protected function localBusinessTyped(): bool
+    {
+        return $this->organizationType() instanceof LocalBusinessContract;
+    }
+
+    protected function geoCoordinates(): ?GeoCoordinates
+    {
+        $geo = (array) $this->cfg('organization.geo', []);
+
+        if (empty($geo['latitude']) || empty($geo['longitude'])) {
+            return null;
+        }
+
+        return Schema::geoCoordinates()
+            ->latitude($geo['latitude'])
+            ->longitude($geo['longitude']);
+    }
+
+    /**
+     * The org's service catalog — services built through service() with the
+     * default provider get linked back here via @id refs. Google has no
+     * dedicated feature for it, but the catalog makes the LocalBusiness
+     * item carry its offers in validators and knowledge-graph consumers.
+     */
+    protected function offerCatalog(): OfferCatalog
+    {
+        return Schema::offerCatalog()->itemListElement(array_map(
+            function (Service $service) {
+                $id = $service->getProperty('@id');
+
+                return is_string($id) && $id !== '' ? Schema::service()->setProperty('@id', $id) : $service;
+            },
+            $this->services
+        ));
     }
 
     /**
@@ -560,16 +628,25 @@ class MetaTags
     }
 
     /**
-     * Service node — provider defaults to the Organization @id.
+     * Service node — provider defaults to the Organization @id. Services
+     * carrying the default provider are collected into the org node's
+     * hasOfferCatalog → OfferCatalog when the graph is built, so build
+     * them before the component renders (the @php block of the page).
      *
      * @param  array<string, mixed>  $props
      */
     public function service(array $props = []): Service
     {
-        return $this->fill(Schema::service(), array_merge([
+        $service = $this->fill(Schema::service(), array_merge([
             '@id' => $props['url'] ?? null,
             'provider' => $this->organizationRef(),
         ], $props));
+
+        if ($service->getProperty('provider') === $this->organizationRef()) {
+            $this->services[] = $service;
+        }
+
+        return $service;
     }
 
     /**
